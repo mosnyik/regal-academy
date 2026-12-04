@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useFullscreen } from "./useFullscreen";
 import { Icons } from "@/components/Icons";
 import { ButtonLink, Logo } from "@/components/ui";
 import type { ChatMessage, liveClass as LiveClassData } from "@/lib/mock";
@@ -25,6 +26,8 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
   const [reactionsOnSlide, setReactionsOnSlide] = useState<FloatingReaction[]>([]);
   const [handRaised, setHandRaised] = useState(false);
   const nextId = useRef(0);
+  const stageRef = useRef<HTMLElement>(null);
+  const fullscreen = useFullscreen(stageRef);
 
   function showReaction(kind: ReactionKind, mine: boolean) {
     const id = nextId.current++;
@@ -64,7 +67,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
       </header>
 
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
-        <main className="flex flex-1 flex-col p-5 md:p-12 lg:min-h-0">
+        <main ref={stageRef} className="flex flex-1 flex-col bg-ink p-5 md:p-12 lg:min-h-0">
           {/* The instructor's shared slide */}
           <section
             aria-label="Shared slide"
@@ -143,6 +146,19 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
               {Icons.hand}
               {handRaised && "Hand raised"}
             </button>
+
+            {fullscreen.supported && (
+              <button
+                type="button"
+                aria-pressed={fullscreen.active}
+                aria-label={fullscreen.active ? "Exit full screen" : "Full screen"}
+                title={fullscreen.active ? "Exit full screen (F)" : "Full screen (F)"}
+                onClick={fullscreen.toggle}
+                className="ml-auto inline-flex size-14 items-center justify-center rounded-full border border-line-dark transition-colors hover:bg-white/10 md:size-16"
+              >
+                {fullscreen.active ? Icons.collapse : Icons.expand}
+              </button>
+            )}
           </div>
         </main>
 
