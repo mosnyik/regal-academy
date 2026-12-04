@@ -3,7 +3,7 @@ import { student } from "@/lib/mock";
 
 const nav: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "home" },
-  { href: "/schedule", label: "Schedule", icon: "calendar" },
+  { href: "/timetable", label: "Timetable", icon: "calendar" },
   { href: "/live", label: "Live class", icon: "video" },
   { href: "/recordings", label: "Recordings", icon: "play" },
   { href: "/lab", label: "Lab", icon: "flask" },

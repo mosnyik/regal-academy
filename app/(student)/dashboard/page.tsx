@@ -33,7 +33,7 @@ export default function DashboardPage() {
             <ButtonLink href="/live" variant="light" arrow>
               Join class
             </ButtonLink>
-            <ButtonLink href="/schedule" variant="outline-dark">
+            <ButtonLink href="/timetable" variant="outline-dark">
               Add to calendar
             </ButtonLink>
           </div>
@@ -60,8 +60,8 @@ export default function DashboardPage() {
           <SectionHeader
             title="Next few weeks"
             action={
-              <Link href="/schedule" className="text-sm font-medium text-teal-deep hover:text-teal">
-                Full schedule
+              <Link href="/timetable" className="text-sm font-medium text-teal-deep hover:text-teal">
+                Full timetable
               </Link>
             }
           />

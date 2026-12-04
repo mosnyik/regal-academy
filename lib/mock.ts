@@ -31,7 +31,7 @@ export const quickCards = [
     title: "In your Google Calendar",
     body: "12 classes, Thursdays at 7 PM.",
     action: "Manage",
-    href: "/schedule",
+    href: "/timetable",
   },
   {
     label: "Recordings",
@@ -123,3 +123,38 @@ export const liveChat: ChatMessage[] = [
     question: true,
   },
 ];
+
+/* Full timetable, following design/04-schedule.png. Classes run Thursdays,
+   7:00 to 10:00 PM Eastern Time. Dates are local to New York. */
+export type SessionStatus = "attended" | "missed" | "tonight" | "upcoming";
+
+export type TimetableSession = { week: number; date: string; title: string; status: SessionStatus };
+
+export const timetable: {
+  cohort: string;
+  timeZone: string;
+  slot: string;
+  startTime: string;
+  endTime: string;
+  sessions: TimetableSession[];
+} = {
+  cohort: "Spring Cohort",
+  timeZone: "America/New_York",
+  slot: "Thursdays, 7:00 to 10:00 PM Eastern Time",
+  startTime: "19:00",
+  endTime: "22:00",
+  sessions: [
+    { week: 1, date: "2027-01-28", title: "GRC foundations and orientation", status: "attended" },
+    { week: 2, date: "2027-02-04", title: "Cyber/IT Governance, Risk and Compliance", status: "attended" },
+    { week: 3, date: "2027-02-11", title: "Regulations and Frameworks: NIST and ISO 27001", status: "attended" },
+    { week: 4, date: "2027-02-18", title: "Third-Party Risk: vendor due diligence", status: "tonight" },
+    { week: 5, date: "2027-02-25", title: "AI Risk Management", status: "upcoming" },
+    { week: 6, date: "2027-03-04", title: "Internal Risk Assessment", status: "upcoming" },
+    { week: 7, date: "2027-03-11", title: "Risk Treatment", status: "upcoming" },
+    { week: 8, date: "2027-03-18", title: "Policy and Controls: writing policy", status: "upcoming" },
+    { week: 9, date: "2027-03-25", title: "Policy and Controls: testing and monitoring", status: "upcoming" },
+    { week: 10, date: "2027-04-01", title: "Capstone workshop", status: "upcoming" },
+    { week: 11, date: "2027-04-08", title: "Capstone reviews", status: "upcoming" },
+    { week: 12, date: "2027-04-15", title: "Resume, interviews and graduation", status: "upcoming" },
+  ],
+};
