@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Regal Cyber Academy — app.
+   Same palette as regal-landing: deep teal ink, teal and mint used sparingly,
+   hairline rules instead of shadows. The app sits on white rather than the
+   landing page's ivory. See design/BRIEF.md. */
+@theme {
+  /* Two fonts only. Gives `font-sans` (default) and `font-display`. */
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Ink and paper */
+  --color-ink: #0b2e33;
+  --color-ink-2: #123b40;
+  --color-paper: #ffffff;
+  --color-muted: #5f6b6a;
+  --color-muted-2: #8a918d;
+
+  /* Brand accents */
+  --color-teal: #028090;
+  --color-teal-deep: #016a77;
+  --color-teal-soft: #e6f2f3;
+  --color-mint: #02c39a;
+  --color-mint-soft: #e3f1ea;
+
+  /* Hairlines and surfaces */
+  --color-line: #e3e7e6;
+  --color-line-strong: #cfd6d5;
+  --color-surface: #f1f5f5;
+  --color-on-dark: rgba(247, 244, 238, 0.8);
+  --color-on-dark-2: rgba(247, 244, 238, 0.58);
+  --color-line-dark: rgba(247, 244, 238, 0.22);
+  --color-danger: #a3271b;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
 }

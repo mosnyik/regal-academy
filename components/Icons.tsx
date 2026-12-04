@@ -1,0 +1,81 @@
+import type { ReactNode } from "react";
+
+function Svg({ children, size = 20 }: { children: ReactNode; size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const Icons = {
+  home: (
+    <Svg>
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+    </Svg>
+  ),
+  calendar: (
+    <Svg>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </Svg>
+  ),
+  video: (
+    <Svg>
+      <path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11" />
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+    </Svg>
+  ),
+  play: (
+    <Svg>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m10 8.5 5 3.5-5 3.5z" />
+    </Svg>
+  ),
+  flask: (
+    <Svg>
+      <path d="M9 3h6M10 3v6.5L4.6 19a1.3 1.3 0 0 0 1.1 2h12.6a1.3 1.3 0 0 0 1.1-2L14 9.5V3" />
+      <path d="M7 15h10" />
+    </Svg>
+  ),
+  chat: (
+    <Svg>
+      <path d="M3 5h12v8H8l-3 3v-3H3z" />
+      <path d="M15 9h6v8h-2v3l-3-3h-5v-4" />
+    </Svg>
+  ),
+  users: (
+    <Svg>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20" />
+    </Svg>
+  ),
+  shield: (
+    <Svg>
+      <path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z" />
+    </Svg>
+  ),
+  arrowRight: (
+    <Svg size={16}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </Svg>
+  ),
+  check: (
+    <Svg size={14}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Svg>
+  ),
+};
