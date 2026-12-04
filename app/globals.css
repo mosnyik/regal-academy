@@ -31,6 +31,15 @@
   --color-on-dark-2: rgba(247, 244, 238, 0.58);
   --color-line-dark: rgba(247, 244, 238, 0.22);
   --color-danger: #a3271b;
+
+  /* A reaction rises into view on the live slide, holds, then fades. */
+  --animate-reaction: reaction 4s ease-out forwards;
+  @keyframes reaction {
+    0% { opacity: 0; transform: translateY(12px) scale(0.9); }
+    12% { opacity: 1; transform: translateY(0) scale(1); }
+    75% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-16px); }
+  }
 }
 
 html {
@@ -52,4 +61,10 @@ h1, h2, h3, h4 {
 :focus-visible {
   outline: 2px solid var(--color-teal);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-reaction {
+    animation-name: none;
+  }
 }

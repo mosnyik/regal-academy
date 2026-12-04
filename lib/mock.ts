@@ -4,6 +4,7 @@
 export const student = {
   firstName: "Tolu",
   name: "Tolu Adeyemi",
+  email: "tolu.adeyemi@mail.com",
   cohort: "Spring Cohort",
   week: 4,
   totalWeeks: 12,
@@ -57,4 +58,68 @@ export const modules: { title: string; status: ModuleStatus }[] = [
   { title: "Internal Risk Assessment and Treatment", status: "todo" },
   { title: "Policy and Controls", status: "todo" },
   { title: "Capstone project", status: "todo" },
+];
+
+/* Live class, following design/03-live-class.png. */
+export const liveClass = {
+  title: "Third-Party Risk: vendor due diligence",
+  week: 4,
+  instructor: "Coach Debbie",
+  elapsedSeconds: 42 * 60 + 18,
+  attendees: 48,
+  date: "18 Feb",
+  slide: {
+    eyebrow: "Module 3 · Third-Party Risk",
+    title: "Four questions before you onboard any vendor",
+    points: [
+      "What data or systems will they touch?",
+      "Which controls do they evidence today?",
+      "Who are their own critical suppliers?",
+      "How will we know when something changes?",
+    ],
+  },
+};
+
+export type ChatMessage = {
+  id: string;
+  author: string;
+  time: string;
+  body: string;
+  role?: "instructor" | "you";
+  question?: boolean;
+  answered?: boolean;
+};
+
+export const liveChat: ChatMessage[] = [
+  {
+    id: "m0",
+    author: "Bisi K.",
+    time: "19:24",
+    body: "Do we score vendors before or after the questionnaire comes back?",
+    question: true,
+  },
+  {
+    id: "m1",
+    author: "Chidi O.",
+    time: "19:31",
+    body: "Does this apply to cloud providers too, or only outsourcing?",
+    question: true,
+    answered: true,
+  },
+  {
+    id: "m2",
+    author: "Coach Debbie",
+    time: "19:33",
+    body: "Cloud providers most of all. Their controls become your controls.",
+    role: "instructor",
+  },
+  { id: "m3", author: "Amaka E.", time: "19:38", body: "The SOC 2 report example helped a lot." },
+  {
+    id: "m4",
+    author: "Tolu A.",
+    time: "19:41",
+    body: "Is a SOC 2 Type I ever enough on its own?",
+    role: "you",
+    question: true,
+  },
 ];
