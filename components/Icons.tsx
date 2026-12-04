@@ -107,6 +107,12 @@ export const Icons = {
       <path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1v.5M12 17h.01" />
     </Svg>
   ),
+  lock: (
+    <Svg size={28}>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </Svg>
+  ),
   copy: (
     <Svg size={16}>
       <rect x="8" y="8" width="13" height="13" rx="2" />

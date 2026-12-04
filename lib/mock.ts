@@ -137,12 +137,15 @@ export const timetable: {
   startTime: string;
   endTime: string;
   sessions: TimetableSession[];
+  /* Recordings unlock for the whole cohort after graduation. */
+  recordingsOpenOn: string;
 } = {
   cohort: "Spring Cohort",
   timeZone: "America/New_York",
   slot: "Thursdays, 7:00 to 10:00 PM Eastern Time",
   startTime: "19:00",
   endTime: "22:00",
+  recordingsOpenOn: "2027-04-18",
   sessions: [
     { week: 1, date: "2027-01-28", title: "GRC foundations and orientation", status: "attended" },
     { week: 2, date: "2027-02-04", title: "Cyber/IT Governance, Risk and Compliance", status: "attended" },
