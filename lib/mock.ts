@@ -208,3 +208,71 @@ export const lab = {
     { week: 6, title: "Run a risk assessment and treatment plan", topic: "Internal risk", status: "locked" },
   ] as Exercise[],
 };
+
+/* Community, following design/07-community.png. */
+export const postCategories = ["Questions", "Study groups", "Jobs", "Wins"] as const;
+export type PostCategory = (typeof postCategories)[number];
+
+export type Post = {
+  id: string;
+  author: string;
+  role?: "Coach";
+  avatarTone?: "ink" | "teal";
+  category: PostCategory;
+  when: string;
+  body: string;
+  likes: number;
+  replies: number;
+  pinned?: boolean;
+};
+
+export const community = {
+  members: 48,
+  posts: [
+    {
+      id: "p1",
+      author: "Coach Debbie",
+      role: "Coach",
+      avatarTone: "teal",
+      category: "Study groups",
+      when: "Yesterday",
+      body: "Study group this Saturday at 10. Ifeoma is walking us through a real vendor questionnaire, so bring the one from week 4. Reply if you are coming so we know numbers.",
+      likes: 21,
+      replies: 14,
+      pinned: true,
+    },
+    {
+      id: "p2",
+      author: "Amaka Eze",
+      category: "Wins",
+      when: "3 hours ago",
+      body: "Passed ISC2 CC this morning! The week 2 notes on governance roles came up twice in the exam.",
+      likes: 34,
+      replies: 9,
+    },
+    {
+      id: "p3",
+      author: "Chidi Okeke",
+      category: "Questions",
+      when: "5 hours ago",
+      body: "Still mixing up risk appetite and risk tolerance. My take: appetite is how much risk we want overall, tolerance is how far one measure can drift. Is that right?",
+      likes: 7,
+      replies: 11,
+    },
+    {
+      id: "p4",
+      author: "Ifeoma Nwosu",
+      avatarTone: "teal",
+      category: "Jobs",
+      when: "Yesterday",
+      body: "A fintech in Lagos is hiring a junior GRC analyst, remote friendly. They want ISO 27001 basics, which we have covered. Link in the replies.",
+      likes: 18,
+      replies: 6,
+    },
+  ] as Post[],
+  thisWeek: [
+    { title: "Study group: vendor questionnaires", when: "Saturday, 10:00 AM · run by Ifeoma" },
+    { title: "Office hours with Coach Debbie", when: "Tuesday, 6:00 PM" },
+  ],
+  houseRules: "Be kind, keep it about the course and careers, and don't post class slides or recordings.",
+};

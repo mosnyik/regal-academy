@@ -119,6 +119,11 @@ export const Icons = {
       <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
     </Svg>
   ),
+  comment: (
+    <Svg>
+      <path d="M4 5h16v11H9l-5 4z" />
+    </Svg>
+  ),
   copy: (
     <Svg size={16}>
       <rect x="8" y="8" width="13" height="13" rx="2" />
