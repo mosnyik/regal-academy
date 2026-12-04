@@ -161,3 +161,50 @@ export const timetable: {
     { week: 12, date: "2027-04-15", title: "Resume, interviews and graduation", status: "upcoming" },
   ],
 };
+
+/* Lab, following design/06-lab.png. The exercises themselves run in Regal Lab,
+   a separate app; this is the student's progress as the platform sees it. */
+export type ExerciseStatus = "reviewed" | "submitted" | "in-progress" | "locked";
+
+export type Exercise = {
+  week: number;
+  title: string;
+  topic: string;
+  status: ExerciseStatus;
+  step?: number;
+};
+
+export const lab = {
+  intro: "One exercise a week, on the same kind of work you will do in a GRC role.",
+  totalExercises: 12,
+  current: {
+    week: 4,
+    module: "Third-Party Risk",
+    title: "Vendor risk assessment",
+    brief:
+      "Assess a payroll provider before it gets access to staff data. Score its answers, flag the gaps and write a recommendation.",
+    step: 3,
+    steps: 5,
+    stepName: "score the questionnaire",
+    due: "2027-02-24",
+  },
+  feedback: {
+    week: 3,
+    coach: "Coach Debbie",
+    when: "Monday",
+    quote: "Your evidence list is solid. Name an owner for each control in A.5 and this is ready for an auditor.",
+    more: [
+      "Your gap table maps every finding to a control, which is exactly what an auditor will ask for first.",
+      "Two of the A.8 gaps are really the same issue (no asset inventory). Merge them so the fix is clear.",
+      "Next time, add a likelihood and impact score to each gap so the priorities are easier to defend.",
+    ],
+  },
+  exercises: [
+    { week: 1, title: "Map the GRC roles in a small company", topic: "Governance", status: "reviewed" },
+    { week: 2, title: "Draft a security governance charter", topic: "Governance", status: "reviewed" },
+    { week: 3, title: "Gap check against ISO 27001 controls", topic: "Regulations and frameworks", status: "reviewed" },
+    { week: 4, title: "Vendor risk assessment", topic: "Third-party risk", status: "in-progress", step: 3 },
+    { week: 5, title: "Build a risk register for an AI chatbot", topic: "AI risk", status: "locked" },
+    { week: 6, title: "Run a risk assessment and treatment plan", topic: "Internal risk", status: "locked" },
+  ] as Exercise[],
+};
