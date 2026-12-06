@@ -79,7 +79,7 @@ export function AppShell({ nav, user, area, children }: Props) {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 px-5 pt-8 pb-32 sm:px-8 lg:px-[72px] lg:py-14">
+      <main className="min-w-0 flex-1 px-5 pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-8 lg:px-[72px] lg:py-14">
         <div className="mx-auto max-w-[1160px]">{children}</div>
       </main>
 

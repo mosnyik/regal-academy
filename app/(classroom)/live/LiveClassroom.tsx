@@ -71,7 +71,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
             {Icons.users}
             {liveClass.attendees} in class
           </p>
-          <ButtonLink href="/dashboard" variant="outline-dark" className="h-9 px-4 text-sm lg:h-11 lg:px-6 lg:text-[0.95rem]">
+          <ButtonLink href="/live/feedback" variant="outline-dark" className="h-9 px-4 text-sm lg:h-11 lg:px-6 lg:text-[0.95rem]">
             Leave
           </ButtonLink>
         </div>

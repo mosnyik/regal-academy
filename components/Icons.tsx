@@ -124,6 +124,11 @@ export const Icons = {
       <path d="M4 5h16v11H9l-5 4z" />
     </Svg>
   ),
+  star: (
+    <Svg size={24}>
+      <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" />
+    </Svg>
+  ),
   copy: (
     <Svg size={16}>
       <rect x="8" y="8" width="13" height="13" rx="2" />

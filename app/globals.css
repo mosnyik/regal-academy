@@ -2,6 +2,8 @@
 
 /* A phone held sideways: wide enough for md, but too short to stack things. */
 @custom-variant short (@media (orientation: landscape) and (max-height: 32rem));
+/* A short phone held upright (iPhone SE size and below). */
+@custom-variant compact (@media (max-width: 39.999rem) and (max-height: 46rem));
 
 /* Regal Cyber Academy — app.
    Same palette as regal-landing: deep teal ink, teal and mint used sparingly,
@@ -34,6 +36,11 @@
   --color-on-dark-2: rgba(247, 244, 238, 0.58);
   --color-line-dark: rgba(247, 244, 238, 0.22);
   --color-danger: #a3271b;
+
+  /* Star rating only (class feedback). */
+  --color-star: #e2a43a;
+  --color-star-soft: #fdf4e3;
+  --color-star-line: #f0d6a4;
 
   /* A reaction rises into view on the live slide, holds, then fades. */
   --animate-reaction: reaction 4s ease-out forwards;
