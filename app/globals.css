@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A phone held sideways: wide enough for md, but too short to stack things. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 32rem));
+
 /* Regal Cyber Academy — app.
    Same palette as regal-landing: deep teal ink, teal and mint used sparingly,
    hairline rules instead of shadows. The app sits on white rather than the

@@ -43,9 +43,9 @@ export default function LabPage() {
         </p>
       )}
 
-      <div className="mt-12 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+      <div className="mt-10 grid grid-cols-1 gap-5 sm:mt-12 sm:gap-6 xl:grid-cols-[1.5fr_1fr]">
         {/* This week's exercise */}
-        <DarkPanel className="px-8 py-10 md:px-14 md:py-12">
+        <DarkPanel className="px-6 py-8 sm:px-8 sm:py-10 md:px-14 md:py-12">
           <p className="text-on-dark">
             This week · {current.module}
           </p>
@@ -79,7 +79,7 @@ export default function LabPage() {
         </DarkPanel>
 
         {/* Latest feedback from the coach */}
-        <Card className="px-8 py-10">
+        <Card className="px-6 py-8 sm:px-8 sm:py-10">
           <p className="text-muted">Feedback on week {feedback.week}</p>
           <div className="mt-4 flex items-center gap-3">
             <Avatar name={feedback.coach} tone="teal" />
@@ -121,7 +121,7 @@ export default function LabPage() {
               key={e.week}
               aria-current={e.status === "in-progress" ? "step" : undefined}
               className={
-                "flex items-center gap-6 border-b border-line py-6 sm:gap-10 " +
+                "flex items-center gap-5 border-b border-line py-5 sm:gap-10 sm:py-6 " +
                 (e.status === "in-progress" ? "-mx-4 rounded-xl border-transparent bg-surface px-4 sm:-mx-6 sm:px-6" : "")
               }
             >
@@ -132,8 +132,13 @@ export default function LabPage() {
               <div className="min-w-0 flex-1">
                 <h3 className="text-lg leading-snug">{e.title}</h3>
                 <p className="mt-1 text-muted">{e.topic}</p>
+                <div className="mt-2 text-sm sm:hidden">
+                  <ExerciseState exercise={e} />
+                </div>
               </div>
-              <ExerciseState exercise={e} />
+              <div className="hidden sm:block">
+                <ExerciseState exercise={e} />
+              </div>
             </li>
           ))}
         </ul>

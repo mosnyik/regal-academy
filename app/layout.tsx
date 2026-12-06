@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 // Two fonts only (see design/BRIEF.md), self-hosted from the packages.
 // Headings: Plus Jakarta Sans. Body: Inter.
 import "@fontsource-variable/plus-jakarta-sans/wght.css";
@@ -12,6 +12,9 @@ export const metadata: Metadata = {
   },
   description: "Live, practical GRC training. Beginner to work-ready in 12 weeks.",
 };
+
+/* viewport-fit=cover lets the mobile tab bar pad itself clear of the home indicator. */
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

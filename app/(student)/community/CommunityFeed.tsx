@@ -40,7 +40,11 @@ export function CommunityFeed({ initialPosts, viewerName, aside }: Props) {
 
   return (
     <>
-      <div role="group" aria-label="Filter posts" className="mt-10 flex flex-wrap gap-3">
+      <div
+        role="group"
+        aria-label="Filter posts"
+        className="-mx-5 mt-8 flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:mt-10 sm:flex-wrap sm:gap-3 sm:overflow-visible sm:px-0"
+      >
         {(["All", ...postCategories] as Filter[]).map((f) => (
           <button
             key={f}
@@ -48,7 +52,7 @@ export function CommunityFeed({ initialPosts, viewerName, aside }: Props) {
             aria-pressed={filter === f}
             onClick={() => setFilter(f)}
             className={
-              "h-11 rounded-full px-6 transition-colors " +
+              "h-11 shrink-0 rounded-full px-5 whitespace-nowrap transition-colors sm:px-6 " +
               (filter === f ? "bg-ink text-white" : "border border-line-strong text-ink hover:bg-surface")
             }
           >
@@ -57,8 +61,8 @@ export function CommunityFeed({ initialPosts, viewerName, aside }: Props) {
         ))}
       </div>
 
-      <div className="mt-8 grid items-start gap-10 xl:grid-cols-[1fr_340px] xl:gap-8">
-        <div className="space-y-5">
+      <div className="mt-6 grid grid-cols-1 items-start gap-10 sm:mt-8 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-8">
+        <div className="min-w-0 space-y-4 sm:space-y-5">
           <Composer
             viewerName={viewerName}
             defaultCategory={filter === "All" ? "Questions" : filter}
@@ -69,7 +73,7 @@ export function CommunityFeed({ initialPosts, viewerName, aside }: Props) {
             <p className="rounded-xl bg-surface px-7 py-6 text-muted">No posts in {filter} yet. Start one above.</p>
           )}
 
-          <ul className="space-y-5">
+          <ul className="space-y-4 sm:space-y-5">
             {shown.map((post) => (
               <li key={post.id}>
                 <PostCard post={post} liked={liked.has(post.id)} onLike={() => toggleLike(post.id)} />
@@ -111,9 +115,9 @@ function Composer({
   }
 
   return (
-    <Card className="px-5 py-5 sm:px-7">
+    <Card className="px-4 py-4 sm:px-7 sm:py-5">
       <form onSubmit={submit}>
-        <div className="flex items-start gap-4">
+        <div className="flex items-start gap-3 sm:gap-4">
           <Avatar name={viewerName} />
           <label htmlFor={`${ids}-body`} className="sr-only">
             Share something with the cohort
@@ -127,14 +131,16 @@ function Composer({
             className="min-h-10 flex-1 resize-none bg-transparent py-2 leading-relaxed placeholder:text-muted focus:outline-none"
           />
           {!open && (
-            <button type="submit" disabled className={buttonClass("primary", "md", "shrink-0")}>
-              Post
-            </button>
+            <span className="hidden shrink-0 sm:block">
+              <button type="submit" disabled className={buttonClass("primary", "md")}>
+                Post
+              </button>
+            </span>
           )}
         </div>
 
         {open && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4 sm:pl-14">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 sm:pl-14">
             <label className="flex items-center gap-3 text-sm text-muted">
               Post in
               <select
@@ -163,9 +169,9 @@ function PostCard({ post, liked, onLike }: { post: Post; liked: boolean; onLike:
   const likes = post.likes + (liked ? 1 : 0);
 
   return (
-    <Card className="px-6 py-7 sm:px-9 sm:py-8">
+    <Card className="px-5 py-6 sm:px-9 sm:py-8">
       <article>
-        <header className="flex items-start gap-4">
+        <header className="flex items-start gap-3 sm:gap-4">
           <Avatar name={post.author} tone={post.avatarTone ?? "ink"} />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="font-medium">
@@ -177,11 +183,11 @@ function PostCard({ post, liked, onLike }: { post: Post; liked: boolean; onLike:
             </p>
           </div>
           {post.pinned && (
-            <span className="rounded-full bg-mint-soft px-3 py-1 text-sm text-teal-deep">Pinned</span>
+            <span className="shrink-0 rounded-full bg-mint-soft px-3 py-1 text-sm text-teal-deep">Pinned</span>
           )}
         </header>
 
-        <p className="mt-5 leading-relaxed">{post.body}</p>
+        <p className="mt-4 leading-relaxed sm:mt-5">{post.body}</p>
 
         <footer className="mt-5 flex items-center gap-6 text-muted">
           <button

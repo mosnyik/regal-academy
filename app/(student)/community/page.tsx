@@ -15,7 +15,7 @@ export default function CommunityPage() {
         viewerName={student.name}
         aside={
           <aside className="space-y-6">
-            <Card className="px-8 py-8">
+            <Card className="px-6 py-7 sm:px-8 sm:py-8">
               <h2 className="text-2xl">This week</h2>
               <ul className="mt-6 space-y-6">
                 {community.thisWeek.map((item) => (
@@ -26,7 +26,7 @@ export default function CommunityPage() {
                 ))}
               </ul>
             </Card>
-            <Card className="px-8 py-8">
+            <Card className="px-6 py-7 sm:px-8 sm:py-8">
               <h2 className="text-2xl">House rules</h2>
               <p className="mt-5 leading-relaxed text-muted">{community.houseRules}</p>
             </Card>

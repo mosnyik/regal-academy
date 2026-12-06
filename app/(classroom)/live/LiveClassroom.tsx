@@ -44,41 +44,59 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
     return () => clearInterval(timer);
   }, []);
 
+  /* Below lg the whole room fits one screen with no page scroll: a compact
+     header, the slide as a 16:9 screen share that scales with its width
+     (sizes in cqw, container query units), the reaction bar, and the chat
+     taking the rest of the height. A phone held sideways ("short" variant,
+     see globals.css) puts the chat beside the slide instead. From lg the
+     slide fills the stage. */
   return (
-    <div className="flex min-h-screen flex-col bg-ink text-white lg:h-screen lg:overflow-hidden">
-      <header className="flex flex-wrap items-center gap-x-8 gap-y-4 border-b border-line-dark px-5 py-5 md:px-12">
-        <Logo tone="on-dark" className="w-[140px] md:w-[166px]" />
-        <div className="min-w-0 flex-1 border-line-dark md:border-l md:pl-8">
-          <h1 className="truncate text-lg md:text-2xl">{liveClass.title}</h1>
-          <p className="mt-1 text-sm text-on-dark-2 md:text-base">
+    <div className="flex h-dvh flex-col overflow-hidden bg-ink text-white">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line-dark px-4 py-3 lg:gap-8 lg:px-12 lg:py-5">
+        <Logo tone="on-dark" className="hidden w-[166px] lg:block" />
+        <div className="min-w-0 flex-1 lg:border-l lg:border-line-dark lg:pl-8">
+          <h1 className="truncate text-base lg:text-2xl">{liveClass.title}</h1>
+          <p className="mt-0.5 truncate text-xs text-on-dark-2 lg:mt-1 lg:text-base">
+            <span className="lg:hidden">
+              <LiveTimer startSeconds={liveClass.elapsedSeconds} compact /> ·{" "}
+            </span>
             Week {liveClass.week} · {liveClass.instructor}
           </p>
         </div>
-        <div className="flex items-center gap-4 md:gap-6">
-          <LiveTimer startSeconds={liveClass.elapsedSeconds} />
-          <p className="hidden items-center gap-2 text-on-dark sm:flex">
+        <div className="flex shrink-0 items-center gap-6">
+          <span className="hidden lg:inline-flex">
+            <LiveTimer startSeconds={liveClass.elapsedSeconds} />
+          </span>
+          <p className="hidden items-center gap-2 text-on-dark lg:flex">
             {Icons.users}
             {liveClass.attendees} in class
           </p>
-          <ButtonLink href="/dashboard" variant="outline-dark">
+          <ButtonLink href="/dashboard" variant="outline-dark" className="h-9 px-4 text-sm lg:h-11 lg:px-6 lg:text-[0.95rem]">
             Leave
           </ButtonLink>
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
-        <main ref={stageRef} className="flex flex-1 flex-col bg-ink p-5 md:p-12 lg:min-h-0">
+      <div className="flex min-h-0 flex-1 flex-col short:flex-row lg:flex-row">
+        <main
+          ref={stageRef}
+          className="flex shrink-0 flex-col justify-center bg-ink p-3 sm:p-5 md:p-8 short:min-w-0 short:flex-1 short:shrink short:p-3 lg:min-h-0 lg:flex-1 lg:shrink lg:justify-start lg:p-12"
+        >
           {/* The instructor's shared slide */}
           <section
             aria-label="Shared slide"
-            className="relative flex flex-1 flex-col overflow-hidden rounded-2xl bg-white text-ink lg:min-h-0"
+            className={
+              "relative mx-auto flex aspect-video w-full flex-col overflow-hidden rounded-xl bg-white text-ink [container-type:inline-size] short:max-w-[calc((100dvh-8.5rem)*16/9)] lg:aspect-auto lg:max-w-none lg:min-h-0 lg:flex-1 lg:rounded-2xl " +
+              // In full screen on a phone held sideways, keep the whole 16:9 slide on screen.
+              (fullscreen.active ? "max-w-[calc((100dvh-6rem)*16/9)]" : "")
+            }
           >
-            <div className="px-7 pt-10 pb-8 md:px-[8%] md:pt-[6%]">
-              <p className="font-medium text-teal-deep">{liveClass.slide.eyebrow}</p>
-              <h2 className="mt-5 max-w-[18ch] text-3xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">
+            <div className="px-[6cqw] pt-[4cqw] lg:px-[8%] lg:pt-[6%] lg:pb-8">
+              <p className="text-[2.6cqw] font-medium text-teal-deep lg:text-base">{liveClass.slide.eyebrow}</p>
+              <h2 className="mt-[1.5cqw] max-w-[18ch] text-[4.6cqw] leading-tight font-semibold tracking-[-0.035em] lg:mt-5 lg:text-5xl">
                 {liveClass.slide.title}
               </h2>
-              <ol className="mt-8 list-decimal space-y-3 pl-7 text-lg md:mt-12 md:space-y-5 md:text-2xl">
+              <ol className="mt-[2.5cqw] list-decimal space-y-[0.6cqw] pr-[26cqw] pl-[4cqw] text-[2.7cqw] lg:mt-12 lg:space-y-5 lg:pr-0 lg:pl-7 lg:text-2xl">
                 {liveClass.slide.points.map((point) => (
                   <li key={point}>{point}</li>
                 ))}
@@ -88,18 +106,21 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
             {/* Watermark: names the viewer on any screenshot or screen recording. */}
             <p
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[18deg] text-xl tracking-wide whitespace-nowrap text-ink/[0.07] select-none md:text-2xl"
+              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[18deg] text-[3cqw] tracking-wide whitespace-nowrap text-ink/[0.07] select-none lg:text-2xl"
             >
               {viewer.email} · {liveClass.date} 19:42
             </p>
 
             {/* Reactions from the class, rising on the slide */}
-            <ul aria-hidden="true" className="pointer-events-none absolute bottom-6 left-6 flex flex-col gap-3 md:bottom-8 md:left-10">
+            <ul
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-[3cqw] left-[3cqw] flex flex-col gap-[1.5cqw] lg:bottom-8 lg:left-10 lg:gap-3"
+            >
               {reactionsOnSlide.map((r) => (
                 <li
                   key={r.id}
                   className={
-                    "animate-reaction inline-flex size-12 items-center justify-center rounded-full " +
+                    "animate-reaction inline-flex size-[max(28px,8cqw)] items-center justify-center rounded-full lg:size-12 [&_svg]:size-[60%] lg:[&_svg]:size-5 " +
                     (r.mine ? "bg-ink text-white" : "bg-muted-2 text-mint")
                   }
                 >
@@ -109,15 +130,15 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
             </ul>
 
             {/* Instructor camera (placeholder until video is wired up) */}
-            <div className="relative mx-6 mt-auto mb-6 ml-auto aspect-[4/3] w-44 rounded-lg bg-ink-2 md:absolute md:right-8 md:bottom-8 md:m-0 md:w-[min(30%,380px)]">
-              <span className="absolute bottom-3 left-3 rounded bg-ink/80 px-2.5 py-1 text-sm text-white">
+            <div className="absolute right-[3cqw] bottom-[3cqw] aspect-[4/3] w-[24cqw] rounded-[1.2cqw] bg-ink-2 lg:right-8 lg:bottom-8 lg:w-[min(30%,380px)] lg:rounded-lg">
+              <span className="absolute bottom-[1.5cqw] left-[1.5cqw] rounded bg-ink/80 px-[1.5cqw] py-[0.5cqw] text-[2.4cqw] text-white lg:bottom-3 lg:left-3 lg:px-2.5 lg:py-1 lg:text-sm">
                 {liveClass.instructor}
               </span>
             </div>
           </section>
 
           {/* Reaction bar */}
-          <div className="mt-6 flex flex-wrap gap-3 md:mt-8 md:gap-4" role="group" aria-label="Reactions">
+          <div className="mx-auto mt-3 flex w-full gap-2 sm:mt-5 sm:gap-3 md:gap-4 short:mt-3 short:max-w-[calc((100dvh-8.5rem)*16/9)] short:gap-2 lg:mt-8 lg:max-w-none" role="group" aria-label="Reactions">
             {reactions.map((r) => (
               <button
                 key={r.kind}
@@ -125,7 +146,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
                 aria-label={r.label}
                 title={r.label}
                 onClick={() => showReaction(r.kind, true)}
-                className="inline-flex size-14 items-center justify-center rounded-full border border-line-dark transition-colors hover:bg-white/10 md:size-16"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line-dark transition-colors hover:bg-white/10 sm:size-14 short:size-11 lg:size-16"
               >
                 {Icons[r.kind]}
               </button>
@@ -137,14 +158,14 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
               title={handRaised ? "Lower hand" : "Raise hand"}
               onClick={() => setHandRaised((v) => !v)}
               className={
-                "inline-flex h-14 items-center justify-center gap-2 rounded-full border transition-colors md:h-16 " +
+                "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border transition-colors sm:h-14 short:h-11 lg:h-16 " +
                 (handRaised
-                  ? "border-mint bg-mint px-6 font-medium text-ink"
-                  : "w-14 border-line-dark hover:bg-white/10 md:w-16")
+                  ? "border-mint bg-mint px-3.5 font-medium text-ink sm:px-6"
+                  : "w-11 border-line-dark hover:bg-white/10 sm:w-14 short:w-11 lg:w-16")
               }
             >
               {Icons.hand}
-              {handRaised && "Hand raised"}
+              {handRaised && <span className="hidden sm:inline">Hand raised</span>}
             </button>
 
             {fullscreen.supported && (
@@ -154,7 +175,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
                 aria-label={fullscreen.active ? "Exit full screen" : "Full screen"}
                 title={fullscreen.active ? "Exit full screen (F)" : "Full screen (F)"}
                 onClick={fullscreen.toggle}
-                className="ml-auto inline-flex size-14 items-center justify-center rounded-full border border-line-dark transition-colors hover:bg-white/10 md:size-16"
+                className="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line-dark transition-colors hover:bg-white/10 sm:size-14 short:size-11 lg:size-16"
               >
                 {fullscreen.active ? Icons.collapse : Icons.expand}
               </button>
@@ -170,7 +191,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
 
 /* ---------------------------------------------------------------- Timer */
 
-function LiveTimer({ startSeconds }: { startSeconds: number }) {
+function LiveTimer({ startSeconds, compact = false }: { startSeconds: number; compact?: boolean }) {
   const [seconds, setSeconds] = useState(startSeconds);
 
   useEffect(() => {
@@ -180,6 +201,15 @@ function LiveTimer({ startSeconds }: { startSeconds: number }) {
 
   const pad = (n: number) => String(n).padStart(2, "0");
   const clock = `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+
+  if (compact) {
+    return (
+      <span className="text-mint tabular-nums">
+        <span className="mr-1.5 inline-block size-1.5 translate-y-[-1px] rounded-full bg-mint" aria-hidden="true" />
+        Live<span aria-hidden="true"> {clock}</span>
+      </span>
+    );
+  }
 
   return (
     <p className="inline-flex h-11 items-center gap-2.5 rounded-full border border-mint/40 px-4 text-mint tabular-nums">
@@ -235,9 +265,9 @@ function ChatPanel({ initialChat, viewerName }: { initialChat: ChatMessage[]; vi
   return (
     <aside
       aria-label="Class chat"
-      className="flex h-[640px] w-full flex-col bg-white text-ink lg:h-auto lg:min-h-0 lg:w-[400px] lg:shrink-0 xl:w-[480px]"
+      className="flex min-h-0 w-full flex-1 flex-col bg-white text-ink short:w-[min(320px,40vw)] short:flex-none lg:w-[400px] lg:flex-none lg:shrink-0 xl:w-[480px]"
     >
-      <div role="tablist" aria-label="Chat views" className="flex gap-8 border-b border-line px-7 pt-6">
+      <div role="tablist" aria-label="Chat views" className="flex shrink-0 gap-8 border-b border-line px-5 pt-3 md:px-7 md:pt-6">
         <TabButton active={tab === "chat"} onClick={() => setTab("chat")}>
           Chat
         </TabButton>
@@ -249,15 +279,18 @@ function ChatPanel({ initialChat, viewerName }: { initialChat: ChatMessage[]; vi
         </TabButton>
       </div>
 
-      <div ref={logRef} role="log" aria-live="polite" className="flex-1 space-y-7 overflow-y-auto px-7 py-8">
+      <div ref={logRef} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 md:space-y-7 md:px-7 md:py-8">
         {shown.length === 0 && <p className="text-muted">No questions yet.</p>}
         {shown.map((m) => (
           <Message key={m.id} message={m} inQuestionsTab={tab === "questions"} />
         ))}
       </div>
 
-      <form onSubmit={send} className="border-t border-line px-7 pt-6 pb-6">
-        <div className="flex gap-3">
+      <form
+        onSubmit={send}
+        className="shrink-0 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-7 md:pt-6 md:pb-6"
+      >
+        <div className="flex gap-2.5 md:gap-3">
           <label htmlFor="chat-input" className="sr-only">
             {asQuestion ? "Ask a question" : "Message the class"}
           </label>
@@ -267,18 +300,18 @@ function ChatPanel({ initialChat, viewerName }: { initialChat: ChatMessage[]; vi
             onChange={(e) => setDraft(e.target.value)}
             placeholder={asQuestion ? "Ask Coach Debbie a question" : "Message the class"}
             autoComplete="off"
-            className="h-14 min-w-0 flex-1 rounded-full border border-line-strong px-6 placeholder:text-muted-2 focus:border-teal focus:outline-none"
+            className="h-12 min-w-0 flex-1 rounded-full border border-line-strong px-5 text-base placeholder:text-muted-2 focus:border-teal focus:outline-none md:h-14 md:px-6"
           />
           <button
             type="submit"
             aria-label="Send"
             disabled={!draft.trim()}
-            className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-ink text-white transition-colors hover:bg-ink-2 disabled:opacity-60"
+            className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-ink text-white transition-colors hover:bg-ink-2 disabled:opacity-60 md:size-14"
           >
             {Icons.arrowRight}
           </button>
         </div>
-        <label className="mt-4 inline-flex cursor-pointer items-center gap-3 text-muted">
+        <label className="mt-2.5 inline-flex cursor-pointer items-center gap-2.5 text-sm text-muted md:mt-4 md:gap-3 md:text-base">
           <input
             type="checkbox"
             checked={asQuestion}

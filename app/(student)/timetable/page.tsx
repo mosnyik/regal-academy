@@ -27,13 +27,13 @@ export default function TimetablePage() {
         <CalendarLinks calendarName={`Regal Cyber Academy · ${timetable.cohort}`} />
       </Card>
 
-      <table className="mt-12 w-full border-separate border-spacing-0 text-left">
+      <table className="mt-10 w-full sm:mt-12 border-separate border-spacing-0 text-left">
         <caption className="sr-only">
           {timetable.cohort} classes, {timetable.slot}
         </caption>
         <thead>
           <tr className="text-muted">
-            <th scope="col" className="w-16 border-b border-line-strong pb-4 font-normal sm:w-24">
+            <th scope="col" className="w-14 border-b border-line-strong pb-4 font-normal sm:w-24">
               Week
             </th>
             <th scope="col" className="hidden w-40 border-b border-line-strong pb-4 font-normal md:table-cell">
@@ -42,7 +42,7 @@ export default function TimetablePage() {
             <th scope="col" className="border-b border-line-strong pb-4 font-normal">
               Class
             </th>
-            <th scope="col" className="border-b border-line-strong pb-4 text-right font-normal">
+            <th scope="col" className="hidden border-b border-line-strong pb-4 text-right font-normal sm:table-cell">
               Status
             </th>
           </tr>
@@ -54,18 +54,21 @@ export default function TimetablePage() {
 
             if (s.status === "tonight") {
               // Tonight's class: a dark rounded band with the join button.
-              const cell = "bg-ink py-6 text-white";
+              const cell = "bg-ink py-5 text-white sm:py-6";
               return (
                 <tr key={s.week} aria-current="date">
-                  <td className={`${cell} rounded-l-xl pl-5 md:pl-7`}>
+                  <td className={`${cell} rounded-l-xl pl-4 align-top sm:pl-5 sm:align-middle md:pl-7`}>
                     <span className="font-display text-2xl font-medium tracking-[-0.02em]">{week}</span>
                   </td>
                   <td className={`${cell} hidden md:table-cell`}>{date}</td>
-                  <td className={`${cell} pr-4 font-medium`}>
+                  <td className={`${cell} rounded-r-xl pr-4 font-medium sm:rounded-r-none`}>
                     {s.title}
-                    <span className="mt-1 block text-sm font-normal text-on-dark md:hidden">{date}</span>
+                    <span className="mt-1 block text-sm font-normal text-on-dark md:hidden">{date} · Tonight</span>
+                    <ButtonLink href="/live" variant="light" className="mt-4 h-10 px-5 sm:hidden">
+                      Join tonight
+                    </ButtonLink>
                   </td>
-                  <td className={`${cell} rounded-r-xl pr-3 text-right md:pr-5`}>
+                  <td className={`${cell} hidden rounded-r-xl pr-3 text-right sm:table-cell md:pr-5`}>
                     <ButtonLink href="/live" variant="light" className="h-10 px-5">
                       Join tonight
                     </ButtonLink>
@@ -78,16 +81,22 @@ export default function TimetablePage() {
             const cell = "border-b border-line py-6";
             return (
               <tr key={s.week}>
-                <td className={cell}>
+                <td className={`${cell} align-top sm:align-middle`}>
                   <span className="font-display text-2xl font-medium tracking-[-0.02em]">{week}</span>
                 </td>
                 <td className={`${cell} hidden md:table-cell ${done ? "text-muted" : ""}`}>{date}</td>
                 <td className={`${cell} pr-4 ${done ? "text-muted" : ""}`}>
                   {s.title}
-                  <span className="mt-1 block text-sm text-muted md:hidden">{date}</span>
+                  <span className="mt-1 block text-sm text-muted md:hidden">
+                    {date}
+                    <span className={`sm:hidden ${s.status === "missed" ? "text-danger" : ""}`}>
+                      {" · "}
+                      {statusLabel[s.status]}
+                    </span>
+                  </span>
                 </td>
                 <td
-                  className={`${cell} text-right text-sm ${
+                  className={`${cell} hidden text-right text-sm sm:table-cell ${
                     s.status === "missed" ? "text-danger" : done ? "text-ink" : "text-muted"
                   }`}
                 >

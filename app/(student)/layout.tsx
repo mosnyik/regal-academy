@@ -2,9 +2,9 @@ import { AppShell, type NavItem } from "@/components/AppShell";
 import { student } from "@/lib/mock";
 
 const nav: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: "home" },
+  { href: "/dashboard", label: "Dashboard", shortLabel: "Home", icon: "home" },
   { href: "/timetable", label: "Timetable", icon: "calendar" },
-  { href: "/live", label: "Live class", icon: "video" },
+  { href: "/live", label: "Live class", shortLabel: "Live", icon: "video" },
   { href: "/recordings", label: "Recordings", icon: "play" },
   { href: "/lab", label: "Lab", icon: "flask" },
   { href: "/community", label: "Community", icon: "chat" },
