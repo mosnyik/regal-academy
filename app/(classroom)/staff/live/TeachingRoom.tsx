@@ -56,25 +56,25 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
   if (ended) {
     const questions = messages.filter((m) => m.question);
     return (
-      <div className="flex min-h-dvh flex-col bg-ink text-white">
-        <header className="border-b border-line-dark px-4 py-4 lg:px-12 lg:py-6">
-          <Logo tone="on-dark" className="w-[140px] lg:w-[166px]" />
+      <div className="flex min-h-dvh flex-col bg-white text-ink">
+        <header className="border-b border-line px-4 py-4 lg:px-12 lg:py-6">
+          <Logo className="w-[140px] lg:w-[166px]" />
         </header>
         <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col justify-center px-6 py-12">
-          <p className="text-on-dark-2">
+          <p className="font-medium text-teal-deep">
             Week {liveClass.week} · {liveClass.title}
           </p>
           <h1 className="mt-4 text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">Class ended</h1>
-          <dl className="mt-10 grid grid-cols-3 gap-6 border-y border-line-dark py-7">
+          <dl className="mt-10 grid grid-cols-3 gap-6 border-y border-line py-7">
             <Stat label="Taught for" value={formatClock(ended.seconds)} />
             <Stat label="Questions" value={`${questions.filter((q) => q.answered).length} of ${questions.length} answered`} />
             <Stat label="Students" value={String(liveClass.attendees)} />
           </dl>
-          <p className="mt-7 leading-relaxed text-on-dark">
+          <p className="mt-7 leading-relaxed text-muted">
             The recording is saved. Students now see the feedback form, and their replies will be with you before next
             class.
           </p>
-          <ButtonLink href="/staff/classes" variant="light" arrow className="mt-9 self-start">
+          <ButtonLink href="/staff/classes" arrow className="mt-9 self-start">
             Back to classes
           </ButtonLink>
         </main>
@@ -86,15 +86,15 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
     "inline-flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors sm:size-14 lg:size-16";
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-ink text-white">
-      <header className="flex shrink-0 items-center gap-3 border-b border-line-dark px-4 py-3 lg:gap-8 lg:px-12 lg:py-5">
-        <Logo tone="on-dark" className="hidden w-[166px] lg:block" />
-        <div className="min-w-0 flex-1 lg:border-l lg:border-line-dark lg:pl-8">
+    <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 lg:gap-8 lg:px-12 lg:py-5">
+        <Logo className="hidden w-[166px] lg:block" />
+        <div className="min-w-0 flex-1 lg:border-l lg:border-line lg:pl-8">
           <h1 className="truncate text-base lg:text-2xl">{liveClass.title}</h1>
-          <p className="mt-0.5 truncate text-xs text-on-dark-2 lg:mt-1 lg:text-base">
+          <p className="mt-0.5 truncate text-xs text-muted lg:mt-1 lg:text-base">
             <span className="lg:hidden">
               <LiveTimer startSeconds={liveClass.elapsedSeconds} compact />
-              {recording && <span className="text-rec"> · Rec</span>} ·{" "}
+              {recording && <span className="font-medium text-rec-strong"> · Rec</span>} ·{" "}
             </span>
             Week {liveClass.week} · You are teaching
           </p>
@@ -104,12 +104,12 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
             <LiveTimer startSeconds={liveClass.elapsedSeconds} />
           </span>
           {recording && (
-            <p className="hidden h-11 items-center gap-2.5 rounded-full bg-rec/15 px-4 text-rec lg:inline-flex">
-              <span className="size-2 rounded-full bg-rec" aria-hidden="true" />
+            <p className="hidden h-11 items-center gap-2.5 rounded-full bg-danger-soft px-4 font-medium text-rec-deep lg:inline-flex">
+              <span className="size-2 rounded-full bg-rec-strong" aria-hidden="true" />
               Recording
             </p>
           )}
-          <p className="hidden text-on-dark xl:block">{liveClass.attendees} students</p>
+          <p className="hidden text-muted xl:block">{liveClass.attendees} students</p>
           <Button
             variant="danger"
             onClick={() => confirmRef.current?.showModal()}
@@ -121,12 +121,12 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col short:flex-row lg:flex-row">
-        <main className="flex shrink-0 flex-col justify-center bg-ink p-3 sm:p-5 md:p-8 short:min-w-0 short:flex-1 short:shrink short:p-3 lg:min-h-0 lg:flex-1 lg:shrink lg:justify-start lg:p-12">
+        <main className="flex shrink-0 flex-col justify-center bg-surface p-3 sm:p-5 md:p-8 short:min-w-0 short:flex-1 short:shrink short:p-3 lg:min-h-0 lg:flex-1 lg:shrink lg:justify-start lg:p-12">
           <section
             aria-label={sharing ? "Your shared screen" : "Your camera"}
             className={
               "relative mx-auto flex aspect-video w-full flex-col overflow-hidden rounded-xl [container-type:inline-size] short:max-w-[calc((100dvh-8.5rem)*16/9)] lg:aspect-auto lg:max-w-none lg:min-h-0 lg:flex-1 lg:rounded-2xl " +
-              (sharing ? "bg-white text-ink" : "bg-ink-2")
+              (sharing ? "border border-line bg-white text-ink shadow-sm" : "bg-ink-2")
             }
           >
             {sharing ? (
@@ -168,7 +168,7 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
                 aria-label={micOn ? "Mute microphone" : "Unmute microphone"}
                 title={micOn ? "Mute" : "Unmute"}
                 onClick={() => setMicOn((v) => !v)}
-                className={control + (micOn ? " border-line-dark hover:bg-white/10" : " border-rec-strong bg-rec-strong hover:bg-rec-deep")}
+                className={control + (micOn ? " border-line-strong bg-white hover:bg-teal-soft" : " border-rec-strong bg-rec-strong text-white hover:bg-rec-deep")}
               >
                 {micOn ? Icons.mic : Icons.micOff}
               </button>
@@ -178,7 +178,7 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
                 aria-label={cameraOn ? "Turn camera off" : "Turn camera on"}
                 title={cameraOn ? "Camera off" : "Camera on"}
                 onClick={() => setCameraOn((v) => !v)}
-                className={control + (cameraOn ? " border-line-dark hover:bg-white/10" : " border-rec-strong bg-rec-strong hover:bg-rec-deep")}
+                className={control + (cameraOn ? " border-line-strong bg-white hover:bg-teal-soft" : " border-rec-strong bg-rec-strong text-white hover:bg-rec-deep")}
               >
                 {cameraOn ? Icons.video : Icons.videoOff}
               </button>
@@ -188,7 +188,7 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
                 aria-label={sharing ? "Stop sharing your screen" : "Share your screen"}
                 title={sharing ? "Stop sharing" : "Share screen"}
                 onClick={() => setSharing((v) => !v)}
-                className={control + (sharing ? " border-white bg-white text-ink hover:bg-teal-soft" : " border-line-dark hover:bg-white/10")}
+                className={control + (sharing ? " border-teal bg-teal-soft text-teal-deep hover:bg-mint-soft" : " border-line-strong bg-white hover:bg-teal-soft")}
               >
                 {Icons.screen}
               </button>
@@ -200,7 +200,7 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
                   "inline-flex h-11 shrink-0 items-center gap-2.5 rounded-full border px-4 font-medium transition-colors sm:h-14 sm:px-6 lg:h-16 lg:px-9 lg:text-lg " +
                   (recording
                     ? "border-rec-strong bg-rec-strong text-white hover:border-rec-deep hover:bg-rec-deep"
-                    : "border-line-dark hover:bg-white/10")
+                    : "border-line-strong bg-white hover:bg-teal-soft")
                 }
               >
                 <span
@@ -212,7 +212,7 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
               </button>
             </div>
 
-            <ul aria-label="Class reactions" className="ml-auto flex gap-5 text-sm text-on-dark sm:gap-7 sm:text-base lg:text-lg">
+            <ul aria-label="Class reactions" className="ml-auto flex gap-5 text-sm text-muted sm:gap-7 sm:text-base lg:text-lg">
               <PulseStat value={pulse.gotIt} label="got it" />
               <PulseStat value={pulse.slowDown} label="slow down" />
               <PulseStat value={handsRaised} label={handsRaised === 1 ? "hand raised" : "hands raised"} highlight={handsRaised > 0} />
@@ -329,8 +329,8 @@ function AudioLevel() {
 
 function PulseStat({ value, label, highlight = false }: { value: number; label: string; highlight?: boolean }) {
   return (
-    <li className={"tabular-nums " + (highlight ? "text-mint" : "")}>
-      <span className={"font-medium " + (highlight ? "" : "text-white")}>{value}</span> {label}
+    <li className={"tabular-nums " + (highlight ? "font-medium text-teal-deep" : "")}>
+      <span className={"font-medium " + (highlight ? "" : "text-ink")}>{value}</span> {label}
     </li>
   );
 }
@@ -338,7 +338,7 @@ function PulseStat({ value, label, highlight = false }: { value: number; label: 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-sm text-on-dark-2">{label}</dt>
+      <dt className="text-sm text-muted">{label}</dt>
       <dd className="mt-1.5 font-display text-lg font-semibold tabular-nums">{value}</dd>
     </div>
   );
@@ -373,7 +373,7 @@ function SidePanel({ messages, setMessages, people, setPeople, attendees, instru
   return (
     <aside
       aria-label="Questions, chat and people"
-      className="flex min-h-0 w-full flex-1 flex-col bg-white text-ink short:w-[min(320px,40vw)] short:flex-none lg:w-[400px] lg:flex-none lg:shrink-0 xl:w-[480px]"
+      className="flex min-h-0 w-full flex-1 flex-col border-line bg-white text-ink short:w-[min(320px,40vw)] short:border-l lg:border-l short:flex-none lg:w-[400px] lg:flex-none lg:shrink-0 xl:w-[480px]"
     >
       <div role="tablist" aria-label="Panel views" className="flex shrink-0 gap-8 border-b border-line px-5 pt-3 md:px-7 md:pt-6">
         <TabButton active={tab === "questions"} onClick={() => setTab("questions")}>

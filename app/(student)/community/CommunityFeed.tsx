@@ -53,7 +53,7 @@ export function CommunityFeed({ initialPosts, viewerName, aside }: Props) {
             onClick={() => setFilter(f)}
             className={
               "h-11 shrink-0 rounded-full px-5 whitespace-nowrap transition-colors sm:px-6 " +
-              (filter === f ? "bg-ink text-white" : "border border-line-strong text-ink hover:bg-surface")
+              (filter === f ? "border border-teal bg-teal-soft text-teal-deep" : "border border-line-strong text-ink hover:bg-surface")
             }
           >
             {f}

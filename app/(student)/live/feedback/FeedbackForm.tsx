@@ -106,7 +106,7 @@ export function FeedbackForm({ instructor, firstName }: { instructor: string; fi
               key={p.value}
               className={
                 "inline-flex h-10 cursor-pointer items-center rounded-full border px-4 text-[0.95rem] transition-colors compact:h-9 max-[379px]:px-3.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal sm:h-14 sm:px-7 " +
-                (pace === p.value ? "border-ink bg-ink text-white" : "border-line-strong hover:bg-surface")
+                (pace === p.value ? "border-teal bg-teal-soft text-teal-deep" : "border-line-strong hover:bg-surface")
               }
             >
               <input

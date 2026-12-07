@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DarkPanel, buttonClass } from "@/components/ui";
+import { FeaturePanel, buttonClass } from "@/components/ui";
 import { classResults, cohortAdmin, instructors, liveClass, timetable } from "@/lib/mock";
 import { ClassesTable, type ClassRow } from "./ClassesTable";
 
@@ -39,13 +39,13 @@ export default function StaffClassesPage() {
         instructors={instructors}
       />
 
-      <DarkPanel className="mt-12 flex flex-col gap-7 px-7 py-9 md:px-12 md:py-12 lg:flex-row lg:items-center lg:justify-between">
+      <FeaturePanel className="mt-12 flex flex-col gap-7 px-7 py-9 md:px-12 md:py-12 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-on-dark-2">Recordings</p>
+          <p className="font-medium text-teal-deep">Recordings</p>
           <h2 className="mt-3 text-2xl leading-snug md:text-[1.75rem]">
             {ended ? "The cohort has ended. Recordings can be released." : `Release opens when the cohort ends on ${endsOn}.`}
           </h2>
-          <p className="mt-4 max-w-[62ch] leading-relaxed text-on-dark">
+          <p className="mt-4 max-w-[62ch] leading-relaxed text-muted">
             Then upload the {timetable.sessions.length} files to YouTube as Unlisted and paste each video link here.
           </p>
         </div>
@@ -54,11 +54,11 @@ export default function StaffClassesPage() {
           type="button"
           disabled={!ended}
           title={ended ? undefined : `Available from ${endsOn}`}
-          className={buttonClass("outline-dark", "lg", "shrink-0 self-start lg:self-auto")}
+          className={buttonClass("primary", "lg", "shrink-0 self-start lg:self-auto")}
         >
           Release recordings
         </button>
-      </DarkPanel>
+      </FeaturePanel>
     </>
   );
 }

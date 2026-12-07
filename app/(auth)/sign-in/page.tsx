@@ -20,7 +20,7 @@ export default function SignInPage() {
       eyebrow="Student and staff sign in"
       headline={
         <>
-          Live, practical GRC training. <span className="text-mint">Beginner to work-ready</span> in 12 weeks.
+          Live, practical GRC training. <span className="text-teal">Beginner to work-ready</span> in 12 weeks.
         </>
       }
       body="Taught live by working GRC professionals, every Thursday evening."

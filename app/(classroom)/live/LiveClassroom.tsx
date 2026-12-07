@@ -52,12 +52,12 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
      see globals.css) puts the chat beside the slide instead. From lg the
      slide fills the stage. */
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-ink text-white">
-      <header className="flex shrink-0 items-center gap-3 border-b border-line-dark px-4 py-3 lg:gap-8 lg:px-12 lg:py-5">
-        <Logo tone="on-dark" className="hidden w-[166px] lg:block" />
-        <div className="min-w-0 flex-1 lg:border-l lg:border-line-dark lg:pl-8">
+    <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 lg:gap-8 lg:px-12 lg:py-5">
+        <Logo className="hidden w-[166px] lg:block" />
+        <div className="min-w-0 flex-1 lg:border-l lg:border-line lg:pl-8">
           <h1 className="truncate text-base lg:text-2xl">{liveClass.title}</h1>
-          <p className="mt-0.5 truncate text-xs text-on-dark-2 lg:mt-1 lg:text-base">
+          <p className="mt-0.5 truncate text-xs text-muted lg:mt-1 lg:text-base">
             <span className="lg:hidden">
               <LiveTimer startSeconds={liveClass.elapsedSeconds} compact /> ·{" "}
             </span>
@@ -68,11 +68,11 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
           <span className="hidden lg:inline-flex">
             <LiveTimer startSeconds={liveClass.elapsedSeconds} />
           </span>
-          <p className="hidden items-center gap-2 text-on-dark lg:flex">
+          <p className="hidden items-center gap-2 text-muted lg:flex">
             {Icons.users}
             {liveClass.attendees} in class
           </p>
-          <ButtonLink href="/live/feedback" variant="outline-dark" className="h-9 px-4 text-sm lg:h-11 lg:px-6 lg:text-[0.95rem]">
+          <ButtonLink href="/live/feedback" variant="outline" className="h-9 px-4 text-sm lg:h-11 lg:px-6 lg:text-[0.95rem]">
             Leave
           </ButtonLink>
         </div>
@@ -81,13 +81,13 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
       <div className="flex min-h-0 flex-1 flex-col short:flex-row lg:flex-row">
         <main
           ref={stageRef}
-          className="flex shrink-0 flex-col justify-center bg-ink p-3 sm:p-5 md:p-8 short:min-w-0 short:flex-1 short:shrink short:p-3 lg:min-h-0 lg:flex-1 lg:shrink lg:justify-start lg:p-12"
+          className="flex shrink-0 flex-col justify-center bg-surface p-3 sm:p-5 md:p-8 short:min-w-0 short:flex-1 short:shrink short:p-3 lg:min-h-0 lg:flex-1 lg:shrink lg:justify-start lg:p-12"
         >
           {/* The instructor's shared slide */}
           <section
             aria-label="Shared slide"
             className={
-              "relative mx-auto flex aspect-video w-full flex-col overflow-hidden rounded-xl bg-white text-ink [container-type:inline-size] short:max-w-[calc((100dvh-8.5rem)*16/9)] lg:aspect-auto lg:max-w-none lg:min-h-0 lg:flex-1 lg:rounded-2xl " +
+              "relative mx-auto flex aspect-video w-full flex-col overflow-hidden rounded-xl border border-line bg-white text-ink shadow-sm [container-type:inline-size] short:max-w-[calc((100dvh-8.5rem)*16/9)] lg:aspect-auto lg:max-w-none lg:min-h-0 lg:flex-1 lg:rounded-2xl " +
               // In full screen on a phone held sideways, keep the whole 16:9 slide on screen.
               (fullscreen.active ? "max-w-[calc((100dvh-6rem)*16/9)]" : "")
             }
@@ -112,7 +112,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
                   key={r.id}
                   className={
                     "animate-reaction inline-flex size-[max(28px,8cqw)] items-center justify-center rounded-full lg:size-12 [&_svg]:size-[60%] lg:[&_svg]:size-5 " +
-                    (r.mine ? "bg-ink text-white" : "bg-muted-2 text-mint")
+                    (r.mine ? "bg-teal text-white" : "bg-mint-soft text-teal-deep")
                   }
                 >
                   {Icons[r.kind]}
@@ -137,7 +137,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
                 aria-label={r.label}
                 title={r.label}
                 onClick={() => showReaction(r.kind, true)}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line-dark transition-colors hover:bg-white/10 sm:size-14 short:size-11 lg:size-16"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line-strong bg-white transition-colors hover:bg-teal-soft sm:size-14 short:size-11 lg:size-16"
               >
                 {Icons[r.kind]}
               </button>
@@ -152,7 +152,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
                 "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border transition-colors sm:h-14 short:h-11 lg:h-16 " +
                 (handRaised
                   ? "border-mint bg-mint px-3.5 font-medium text-ink sm:px-6"
-                  : "w-11 border-line-dark hover:bg-white/10 sm:w-14 short:w-11 lg:w-16")
+                  : "w-11 border-line-strong bg-white hover:bg-teal-soft sm:w-14 short:w-11 lg:w-16")
               }
             >
               {Icons.hand}
@@ -166,7 +166,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
                 aria-label={fullscreen.active ? "Exit full screen" : "Full screen"}
                 title={fullscreen.active ? "Exit full screen (F)" : "Full screen (F)"}
                 onClick={fullscreen.toggle}
-                className="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line-dark transition-colors hover:bg-white/10 sm:size-14 short:size-11 lg:size-16"
+                className="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line-strong bg-white transition-colors hover:bg-teal-soft sm:size-14 short:size-11 lg:size-16"
               >
                 {fullscreen.active ? Icons.collapse : Icons.expand}
               </button>
@@ -224,7 +224,7 @@ function ChatPanel({ initialChat, viewerName }: { initialChat: ChatMessage[]; vi
   return (
     <aside
       aria-label="Class chat"
-      className="flex min-h-0 w-full flex-1 flex-col bg-white text-ink short:w-[min(320px,40vw)] short:flex-none lg:w-[400px] lg:flex-none lg:shrink-0 xl:w-[480px]"
+      className="flex min-h-0 w-full flex-1 flex-col border-line bg-white text-ink short:w-[min(320px,40vw)] short:border-l lg:border-l short:flex-none lg:w-[400px] lg:flex-none lg:shrink-0 xl:w-[480px]"
     >
       <div role="tablist" aria-label="Chat views" className="flex shrink-0 gap-8 border-b border-line px-5 pt-3 md:px-7 md:pt-6">
         <TabButton active={tab === "chat"} onClick={() => setTab("chat")}>

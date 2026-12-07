@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Icons } from "@/components/Icons";
-import { Avatar, Card, DarkPanel, Eyebrow, SectionHeader, buttonClass } from "@/components/ui";
+import { Avatar, Card, FeaturePanel, Eyebrow, SectionHeader, buttonClass } from "@/components/ui";
 import { formatSessionDate } from "@/lib/calendar";
 import { labConfig } from "@/lib/lab-handoff";
 import { lab, timetable, type Exercise } from "@/lib/mock";
@@ -45,14 +45,14 @@ export default function LabPage() {
 
       <div className="mt-10 grid grid-cols-1 gap-5 sm:mt-12 sm:gap-6 xl:grid-cols-[1.5fr_1fr]">
         {/* This week's exercise */}
-        <DarkPanel className="px-6 py-8 sm:px-8 sm:py-10 md:px-14 md:py-12">
-          <p className="text-on-dark">
+        <FeaturePanel className="px-6 py-8 sm:px-8 sm:py-10 md:px-14 md:py-12">
+          <p className="font-medium text-teal-deep">
             This week · {current.module}
           </p>
           <h2 className="mt-4 text-3xl leading-tight md:text-[2.25rem]">{current.title}</h2>
-          <p className="mt-6 max-w-[60ch] leading-relaxed text-on-dark">{current.brief}</p>
+          <p className="mt-6 max-w-[60ch] leading-relaxed text-muted">{current.brief}</p>
 
-          <div className="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-1 text-on-dark">
+          <div className="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-1 text-muted">
             <p>
               Step {current.step} of {current.steps}: {current.stepName}
             </p>
@@ -65,18 +65,18 @@ export default function LabPage() {
             aria-valuemax={current.steps}
             aria-valuenow={current.step - 1}
             aria-valuetext={`On step ${current.step} of ${current.steps}`}
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15"
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-line"
           >
             <div
-              className="h-full rounded-full bg-mint"
+              className="h-full rounded-full bg-teal"
               style={{ width: `${((current.step - 1) / (current.steps - 1)) * 100}%` }}
             />
           </div>
 
-          <LabButton connected={connected} variant="light" exercise={current.week} className="mt-8">
+          <LabButton connected={connected} variant="primary" exercise={current.week} className="mt-8">
             Continue in the lab {Icons.arrowRight}
           </LabButton>
-        </DarkPanel>
+        </FeaturePanel>
 
         {/* Latest feedback from the coach */}
         <Card className="px-6 py-8 sm:px-8 sm:py-10">
@@ -181,7 +181,7 @@ function LabButton({
   children,
 }: {
   connected: boolean;
-  variant: "light" | "outline";
+  variant: "primary" | "outline";
   exercise?: number;
   className?: string;
   children: ReactNode;

@@ -92,9 +92,11 @@ export function Card({ className, children }: { className?: string; children: Re
   return <div className={cx("rounded-xl border border-line bg-white", className)}>{children}</div>;
 }
 
-/* The deep teal band used for the next live class and the recordings notice. */
-export function DarkPanel({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx("rounded-xl bg-ink text-white", className)}>{children}</section>;
+/* The light grey band that features one thing on a page: the next live
+   class, this week's lab, the recordings notice. Like the grey sections of
+   regalcyberacademy.com; the app stays mostly white (about 75%). */
+export function FeaturePanel({ className, children }: { className?: string; children: ReactNode }) {
+  return <section className={cx("rounded-xl border border-line bg-surface text-ink", className)}>{children}</section>;
 }
 
 /* ---------------------------------------------------------------- Small pieces */

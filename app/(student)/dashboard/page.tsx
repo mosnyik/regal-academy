@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icons } from "@/components/Icons";
-import { ArrowLink, ButtonLink, Card, Chip, DarkPanel, PageHeader, SectionHeader } from "@/components/ui";
+import { ArrowLink, ButtonLink, Card, Chip, FeaturePanel, PageHeader, SectionHeader } from "@/components/ui";
 import { modules, nextClass, quickCards, student, upcoming, type ModuleStatus } from "@/lib/mock";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -16,29 +16,29 @@ export default function DashboardPage() {
       />
 
       {/* Next live class */}
-      <DarkPanel className="mt-12 flex flex-col gap-8 px-8 py-10 md:px-12 xl:flex-row xl:items-center xl:justify-between">
+      <FeaturePanel className="mt-12 flex flex-col gap-8 px-8 py-10 md:px-12 xl:flex-row xl:items-center xl:justify-between">
         <div>
-          <p className="flex items-center gap-2.5 text-on-dark">
+          <p className="flex items-center gap-2.5 font-medium text-teal-deep">
             <span className="size-2 rounded-full bg-mint" aria-hidden="true" />
             Next live class
           </p>
           <h2 className="mt-4 text-2xl leading-snug md:text-[2rem]">{nextClass.title}</h2>
-          <p className="mt-4 text-on-dark">
+          <p className="mt-4 text-muted">
             {nextClass.when} · with {nextClass.instructor}
           </p>
         </div>
         <div className="shrink-0">
           <p className="font-display text-2xl font-medium tracking-[-0.02em]">Starts in {nextClass.startsIn}</p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <ButtonLink href="/live" variant="light" arrow>
+            <ButtonLink href="/live" arrow>
               Join class
             </ButtonLink>
-            <ButtonLink href="/timetable" variant="outline-dark">
+            <ButtonLink href="/timetable" variant="outline" className="bg-white">
               Add to calendar
             </ButtonLink>
           </div>
         </div>
-      </DarkPanel>
+      </FeaturePanel>
 
       {/* Quick links */}
       <div className="mt-8 grid gap-5 md:grid-cols-3">

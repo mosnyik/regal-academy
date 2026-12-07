@@ -72,11 +72,11 @@ async function Invite({ params }: { params: PageProps<"/invite/[token]">["params
       headline={
         invite.role === "instructor" ? (
           <>
-            You have been invited to teach at <span className="text-mint">Regal</span>.
+            You have been invited to teach at <span className="text-teal">Regal</span>.
           </>
         ) : (
           <>
-            You have been invited to join the team at <span className="text-mint">Regal</span>.
+            You have been invited to join the team at <span className="text-teal">Regal</span>.
           </>
         )
       }

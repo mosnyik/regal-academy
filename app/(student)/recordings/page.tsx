@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Icons } from "@/components/Icons";
-import { Card, DarkPanel, PageHeader, SectionHeader } from "@/components/ui";
+import { Card, FeaturePanel, PageHeader, SectionHeader } from "@/components/ui";
 import { formatSessionDate } from "@/lib/calendar";
 import { timetable, type SessionStatus } from "@/lib/mock";
 
@@ -30,21 +30,21 @@ export default function RecordingsPage() {
     <>
       <PageHeader eyebrow={timetable.cohort} title="Recordings" />
 
-      <DarkPanel className="mt-12 flex flex-col gap-6 px-8 py-10 sm:flex-row sm:items-center sm:gap-10 md:px-16 md:py-16">
+      <FeaturePanel className="mt-12 flex flex-col gap-6 px-8 py-10 sm:flex-row sm:items-center sm:gap-10 md:px-16 md:py-16">
         <span
           aria-hidden="true"
-          className="inline-flex size-20 shrink-0 items-center justify-center rounded-full border border-line-dark text-mint"
+          className="inline-flex size-20 shrink-0 items-center justify-center rounded-full border border-line-strong bg-white text-teal-deep"
         >
           {Icons.lock}
         </span>
         <div>
           <h2 className="text-3xl leading-tight md:text-[2.5rem]">Recordings open on {opensOn}.</h2>
-          <p className="mt-4 text-on-dark">
+          <p className="mt-4 text-muted">
             Every class is being recorded. You&apos;ll get all {sessions.length === 12 ? "twelve" : sessions.length} here
             after graduation.
           </p>
         </div>
-      </DarkPanel>
+      </FeaturePanel>
 
       <section className="mt-16">
         <SectionHeader

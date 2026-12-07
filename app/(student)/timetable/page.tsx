@@ -53,8 +53,8 @@ export default function TimetablePage() {
             const week = String(s.week).padStart(2, "0");
 
             if (s.status === "tonight") {
-              // Tonight's class: a dark rounded band with the join button.
-              const cell = "bg-ink py-5 text-white sm:py-6";
+              // Tonight's class: a light teal band with the join button.
+              const cell = "bg-teal-soft py-5 text-ink sm:py-6";
               return (
                 <tr key={s.week} aria-current="date">
                   <td className={`${cell} rounded-l-xl pl-4 align-top sm:pl-5 sm:align-middle md:pl-7`}>
@@ -63,13 +63,13 @@ export default function TimetablePage() {
                   <td className={`${cell} hidden md:table-cell`}>{date}</td>
                   <td className={`${cell} rounded-r-xl pr-4 font-medium sm:rounded-r-none`}>
                     {s.title}
-                    <span className="mt-1 block text-sm font-normal text-on-dark md:hidden">{date} · Tonight</span>
-                    <ButtonLink href="/live" variant="light" className="mt-4 h-10 px-5 sm:hidden">
+                    <span className="mt-1 block text-sm font-normal text-teal-deep md:hidden">{date} · Tonight</span>
+                    <ButtonLink href="/live" className="mt-4 h-10 px-5 sm:hidden">
                       Join tonight
                     </ButtonLink>
                   </td>
                   <td className={`${cell} hidden rounded-r-xl pr-3 text-right sm:table-cell md:pr-5`}>
-                    <ButtonLink href="/live" variant="light" className="h-10 px-5">
+                    <ButtonLink href="/live" className="h-10 px-5">
                       Join tonight
                     </ButtonLink>
                   </td>

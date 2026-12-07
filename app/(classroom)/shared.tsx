@@ -20,7 +20,7 @@ export function LiveTimer({ startSeconds, compact = false }: { startSeconds: num
 
   if (compact) {
     return (
-      <span className="text-mint tabular-nums">
+      <span className="font-medium text-teal-deep tabular-nums">
         <span className="mr-1.5 inline-block size-1.5 translate-y-[-1px] rounded-full bg-mint" aria-hidden="true" />
         Live<span aria-hidden="true"> {clock}</span>
       </span>
@@ -28,7 +28,7 @@ export function LiveTimer({ startSeconds, compact = false }: { startSeconds: num
   }
 
   return (
-    <p className="inline-flex h-11 items-center gap-2.5 rounded-full border border-mint/40 px-4 text-mint tabular-nums">
+    <p className="inline-flex h-11 items-center gap-2.5 rounded-full border border-teal/30 bg-teal-soft px-4 font-medium text-teal-deep tabular-nums">
       <span className="size-2 rounded-full bg-mint" aria-hidden="true" />
       <span>
         Live<span aria-hidden="true"> · {clock}</span>
