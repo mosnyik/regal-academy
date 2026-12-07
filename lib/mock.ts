@@ -334,3 +334,28 @@ export const teaching = {
     { id: "p8", name: "Grace Mensah" },
   ] as { id: string; name: string; handRaised?: boolean }[],
 };
+
+/* Staff area, following design/09-admin-classes.png. */
+export const staffUser = { name: "Grace Okafor", role: "Admin" };
+
+export const instructors = ["Coach Debbie"];
+
+/* What happened at each class so far, by week. Classes not listed haven't
+   been held yet. */
+export const classResults: Record<
+  number,
+  { instructor: string; attended: number; minutes: number; rating: number; replies: number }
+> = {
+  1: { instructor: "Coach Debbie", attended: 47, minutes: 182, rating: 4.7, replies: 41 },
+  2: { instructor: "Coach Debbie", attended: 45, minutes: 175, rating: 4.5, replies: 38 },
+  3: { instructor: "Coach Debbie", attended: 44, minutes: 185, rating: 4.8, replies: 40 },
+};
+
+export const cohortAdmin = {
+  name: "Spring Cohort 2027",
+  enrolled: 48,
+  /* The cohort ends after its last class; recordings can be released then. */
+  endsOn: "2027-04-15",
+  /* "Today" in the mock data: the evening of week 4's class. */
+  today: "2027-02-18",
+};

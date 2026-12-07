@@ -74,9 +74,8 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
             The recording is saved. Students now see the feedback form, and their replies will be with you before next
             class.
           </p>
-          {/* TODO(staff area): go to the instructor's own home once it exists. */}
-          <ButtonLink href="/dashboard" variant="light" arrow className="mt-9 self-start">
-            Back to dashboard
+          <ButtonLink href="/staff/classes" variant="light" arrow className="mt-9 self-start">
+            Back to classes
           </ButtonLink>
         </main>
       </div>
