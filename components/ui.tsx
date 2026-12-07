@@ -99,12 +99,13 @@ export function DarkPanel({ className, children }: { className?: string; childre
 
 /* ---------------------------------------------------------------- Small pieces */
 
-type ChipTone = "mint" | "teal" | "neutral";
+type ChipTone = "mint" | "teal" | "neutral" | "danger";
 
 const chipTones: Record<ChipTone, string> = {
   mint: "bg-mint-soft text-teal-deep",
   teal: "bg-teal-soft text-teal-deep",
   neutral: "bg-surface text-muted",
+  danger: "bg-danger-soft text-danger",
 };
 
 export function Chip({ tone = "mint", children }: { tone?: ChipTone; children: ReactNode }) {

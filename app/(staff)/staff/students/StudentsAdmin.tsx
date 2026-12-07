@@ -1,0 +1,667 @@
+"use client";
+
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type RefObject } from "react";
+import { Icons } from "@/components/Icons";
+import { Button, Card, Chip, Eyebrow } from "@/components/ui";
+import type { CohortStudent, studentLimits as Limits } from "@/lib/mock";
+
+type Props = { cohorts: string[]; initialStudents: CohortStudent[]; limits: typeof Limits };
+
+const PAGE = 10;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/* Everything here changes local state only.
+   TODO(data layer): each action becomes a server action that writes the
+   enrollments, devices and audit_log tables, and sends the emails. */
+export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
+  const [cohort, setCohort] = useState(cohorts[0]);
+  const [students, setStudents] = useState(initialStudents);
+  const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [managingId, setManagingId] = useState<string | null>(null);
+
+  const addRef = useRef<HTMLDialogElement>(null);
+  const importRef = useRef<HTMLDialogElement>(null);
+  const manageRef = useRef<HTMLDialogElement>(null);
+
+  const enrolled = students.filter((s) => s.status !== "revoked").length;
+  const invited = students.filter((s) => s.status === "invited");
+  const started = students.filter((s) => s.status !== "invited");
+  const attendance = started.length
+    ? Math.round((started.reduce((sum, s) => sum + s.attended, 0) / (started.length * limits.classesHeld)) * 100)
+    : 0;
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? students.filter((s) => s.name.toLowerCase().includes(q) || s.email.includes(q)) : students;
+  }, [students, query]);
+  const shown = showAll || query ? matches : matches.slice(0, PAGE);
+  const managing = students.find((s) => s.id === managingId) ?? null;
+
+  function update(id: string, change: (s: CohortStudent) => CohortStudent) {
+    setStudents((list) => list.map((s) => (s.id === id ? change(s) : s)));
+  }
+
+  function addStudents(people: { name: string; email: string }[]) {
+    const stamp = Date.now();
+    setStudents((list) => [
+      ...people.map((p, i) => ({
+        id: `new-${stamp}-${i}`,
+        name: p.name,
+        email: p.email,
+        status: "invited" as const,
+        attended: 0,
+        devices: [],
+        captureAlerts: [],
+      })),
+      ...list,
+    ]);
+  }
+
+  function openManage(id: string) {
+    setManagingId(id);
+    manageRef.current?.showModal();
+  }
+
+  return (
+    <>
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div>
+          <Eyebrow className="mb-3">Cohort</Eyebrow>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <h1 className="text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">Students</h1>
+            <label className="sr-only" htmlFor="cohort-select">
+              Cohort
+            </label>
+            {/* TODO(data layer): load the chosen cohort's students. */}
+            <select
+              id="cohort-select"
+              value={cohort}
+              onChange={(e) => setCohort(e.target.value)}
+              className="h-11 rounded-full border border-line-strong bg-white pr-10 pl-5 focus:border-teal focus:outline-none"
+            >
+              {cohorts.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="flex gap-3 pb-1.5">
+          <Button variant="outline" onClick={() => importRef.current?.showModal()}>
+            Import CSV
+          </Button>
+          <Button onClick={() => addRef.current?.showModal()}>Add student</Button>
+        </div>
+      </header>
+
+      <p role="status" className="mt-6 text-teal-deep empty:hidden">
+        {notice}
+      </p>
+
+      <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4 md:mt-10 md:gap-6">
+        <StatCard label="Enrolled" value={String(enrolled)} />
+        <StatCard label="Average attendance" value={`${attendance}%`} />
+        <StatCard
+          label="Invites not yet accepted"
+          shortLabel="Invites pending"
+          value={String(invited.length)}
+          action={
+            invited.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setNotice(`Invites sent again to ${invited.length} ${invited.length === 1 ? "student" : "students"}.`)
+                }
+                className="text-sm font-medium text-teal-deep hover:text-teal sm:inline-flex sm:h-10 sm:items-center sm:rounded-full sm:border sm:border-line-strong sm:px-5 sm:text-[0.95rem] sm:font-normal sm:text-ink sm:transition-colors sm:hover:bg-surface sm:hover:text-ink"
+              >
+                Resend
+              </button>
+            )
+          }
+        />
+      </div>
+
+      <div className="mt-10 md:mt-12">
+        <label htmlFor="student-search" className="sr-only">
+          Search students
+        </label>
+        <input
+          id="student-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name or email"
+          className="h-12 w-full max-w-[420px] rounded-full border border-line-strong px-5 placeholder:text-muted-2 focus:border-teal focus:outline-none"
+        />
+      </div>
+
+      {/* md and up: a table */}
+      <table className="mt-6 hidden w-full border-separate border-spacing-0 text-left md:table">
+        <caption className="sr-only">Students in {cohort}</caption>
+        <thead>
+          <tr className="text-muted">
+            <th scope="col" className="border-b border-line-strong pb-4 font-normal">
+              Student
+            </th>
+            <th scope="col" className="w-28 border-b border-line-strong pb-4 font-normal lg:w-36">
+              Devices
+            </th>
+            <th scope="col" className="w-28 border-b border-line-strong pb-4 font-normal lg:w-40">
+              Attendance
+            </th>
+            <th scope="col" className="w-44 border-b border-line-strong pb-4 font-normal lg:w-56">
+              Status
+            </th>
+            <th scope="col" className="w-24 border-b border-line-strong pb-4 font-normal">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((s) => {
+            const revoked = s.status === "revoked";
+            const td = "border-b border-line py-5 pr-4 align-middle " + (revoked ? "text-muted" : "");
+            return (
+              <tr key={s.id}>
+                <td className={td}>
+                  <span className={"block font-medium " + (revoked ? "text-muted" : "")}>{s.name}</span>
+                  <span className="mt-0.5 block text-[0.95rem] text-muted">{s.email}</span>
+                </td>
+                <td className={`${td} tabular-nums`}>
+                  {s.devices.length} of {limits.maxDevices}
+                </td>
+                <td className={`${td} tabular-nums`}>
+                  {s.attended} of {limits.classesHeld}
+                </td>
+                <td className={td}>
+                  <StatusChip student={s} />
+                </td>
+                <td className={`${td} pr-0 text-right`}>
+                  <RowAction student={s} onManage={openManage} onRestore={restore} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      {/* Phones: a list */}
+      <ul className="mt-6 divide-y divide-line border-y border-line md:hidden">
+        {shown.map((s) => (
+          <li key={s.id} className="flex items-start gap-4 py-5">
+            <div className="min-w-0 flex-1">
+              <p className={"font-medium " + (s.status === "revoked" ? "text-muted" : "")}>{s.name}</p>
+              <p className="mt-0.5 truncate text-sm text-muted">{s.email}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+                <StatusChip student={s} />
+                <span>
+                  {s.devices.length} of {limits.maxDevices} devices
+                </span>
+                <span>
+                  {s.attended} of {limits.classesHeld} classes
+                </span>
+              </div>
+            </div>
+            <RowAction student={s} onManage={openManage} onRestore={restore} />
+          </li>
+        ))}
+      </ul>
+
+      {shown.length === 0 && <p className="mt-6 text-muted">No students match “{query.trim()}”.</p>}
+
+      <div className="mt-6 flex items-center gap-4 text-muted">
+        <p>
+          Showing {shown.length} of {query ? matches.length : students.length}
+        </p>
+        {!query && students.length > PAGE && (
+          <button type="button" onClick={() => setShowAll((v) => !v)} className="font-medium text-teal-deep hover:text-teal">
+            {showAll ? "Show fewer" : "Show all"}
+          </button>
+        )}
+      </div>
+
+      <AddStudentDialog
+        dialogRef={addRef}
+        existing={students}
+        onAdd={(p) => {
+          addStudents([p]);
+          setNotice(`Invite sent to ${p.name} at ${p.email}.`);
+        }}
+      />
+      <ImportDialog
+        dialogRef={importRef}
+        existing={students}
+        onImport={(people) => {
+          addStudents(people);
+          setNotice(`Invites sent to ${people.length} ${people.length === 1 ? "student" : "students"}.`);
+        }}
+      />
+      <ManageDialog
+        dialogRef={manageRef}
+        student={managing}
+        limits={limits}
+        onSignOutDevice={(deviceId) => {
+          if (!managing) return;
+          update(managing.id, (s) => ({ ...s, devices: s.devices.filter((d) => d.id !== deviceId) }));
+        }}
+        onResendInvite={() => managing && setNotice(`Invite sent again to ${managing.email}.`)}
+        onRevoke={() => {
+          if (!managing) return;
+          update(managing.id, (s) => ({ ...s, status: "revoked", devices: [] }));
+          setNotice(`${managing.name} no longer has access and has been signed out of every device.`);
+          manageRef.current?.close();
+        }}
+      />
+    </>
+  );
+
+  function restore(id: string) {
+    const s = students.find((x) => x.id === id);
+    if (!s) return;
+    update(id, (x) => ({ ...x, status: x.attended > 0 ? "active" : "invited" }));
+    setNotice(`${s.name} can sign in again with the cohort password.`);
+  }
+}
+
+/* ---------------------------------------------------------------- Pieces */
+
+/* Phones fit all three side by side: smaller type, a shorter label, and the
+   action under the number. */
+function StatCard({
+  label,
+  shortLabel,
+  value,
+  action,
+}: {
+  label: string;
+  shortLabel?: string;
+  value: string;
+  action?: ReactNode;
+}) {
+  return (
+    <Card className="flex flex-col items-start gap-3 px-4 py-4 sm:px-6 sm:py-6 lg:flex-row lg:items-end lg:justify-between lg:gap-4 lg:px-8 lg:py-8">
+      <div>
+        <p className="text-sm text-muted sm:text-base">
+          {shortLabel ? (
+            <>
+              <span className="sm:hidden">{shortLabel}</span>
+              <span className="hidden sm:inline">{label}</span>
+            </>
+          ) : (
+            label
+          )}
+        </p>
+        <p className="mt-1 font-display text-3xl font-semibold tracking-[-0.035em] tabular-nums sm:text-4xl md:text-5xl">{value}</p>
+      </div>
+      {action}
+    </Card>
+  );
+}
+
+function StatusChip({ student: s }: { student: CohortStudent }) {
+  if (s.status === "revoked") return <Chip tone="neutral">Revoked</Chip>;
+  if (s.status === "invited") return <Chip tone="teal">Invite sent</Chip>;
+  if (s.captureAlerts.length > 0) {
+    return (
+      <Chip tone="danger">
+        {s.captureAlerts.length} capture {s.captureAlerts.length === 1 ? "alert" : "alerts"}
+      </Chip>
+    );
+  }
+  return <Chip tone="mint">Active</Chip>;
+}
+
+function RowAction({
+  student: s,
+  onManage,
+  onRestore,
+}: {
+  student: CohortStudent;
+  onManage: (id: string) => void;
+  onRestore: (id: string) => void;
+}) {
+  const cls = "shrink-0 font-medium text-teal-deep hover:text-teal";
+  return s.status === "revoked" ? (
+    <button type="button" onClick={() => onRestore(s.id)} className={cls} aria-label={`Restore ${s.name}`}>
+      Restore
+    </button>
+  ) : (
+    <button type="button" onClick={() => onManage(s.id)} className={cls} aria-label={`Manage ${s.name}`}>
+      Manage
+    </button>
+  );
+}
+
+const dialogClass =
+  "m-auto max-h-[calc(100dvh-2rem)] w-[min(100%-2rem,560px)] overflow-y-auto rounded-2xl bg-white p-7 text-ink backdrop:bg-ink/60 sm:p-9";
+const input =
+  "block h-12 w-full rounded-xl border border-line-strong bg-white px-4 text-base placeholder:text-muted-2 focus:border-teal focus:outline-none aria-invalid:border-danger";
+
+/* ---------------------------------------------------------------- Add one */
+
+function AddStudentDialog({
+  dialogRef,
+  existing,
+  onAdd,
+}: {
+  dialogRef: RefObject<HTMLDialogElement | null>;
+  existing: CohortStudent[];
+  onAdd: (p: { name: string; email: string }) => void;
+}) {
+  const [error, setError] = useState("");
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const name = String(form.get("name")).trim();
+    const email = String(form.get("email")).trim().toLowerCase();
+    if (!name) return setError("Enter the student's name.");
+    if (!EMAIL.test(email)) return setError("Enter a valid email address.");
+    if (existing.some((s) => s.email === email)) return setError("That email is already in this cohort.");
+    onAdd({ name, email });
+    setError("");
+    e.currentTarget.reset();
+    dialogRef.current?.close();
+  }
+
+  return (
+    <dialog ref={dialogRef} aria-labelledby="add-title" className={dialogClass} onClose={() => setError("")}>
+      <h2 id="add-title" className="text-2xl">
+        Add a student
+      </h2>
+      <p className="mt-2 text-muted">We email them an invite with the cohort password.</p>
+      <form onSubmit={submit} noValidate className="mt-7 space-y-5">
+        <div>
+          <label htmlFor="add-name" className="mb-2 block font-medium">
+            Full name
+          </label>
+          <input id="add-name" name="name" autoComplete="off" className={input} />
+        </div>
+        <div>
+          <label htmlFor="add-email" className="mb-2 block font-medium">
+            Email
+          </label>
+          <input
+            id="add-email"
+            name="email"
+            type="email"
+            autoComplete="off"
+            placeholder="name@example.com"
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? "add-error" : undefined}
+            className={input}
+          />
+        </div>
+        {error && (
+          <p id="add-error" role="alert" className="text-[0.95rem] text-danger">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-3 pt-3">
+          <Button type="button" variant="outline" onClick={() => dialogRef.current?.close()}>
+            Cancel
+          </Button>
+          <Button type="submit">Send invite</Button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+/* ---------------------------------------------------------------- Import CSV */
+
+type Parsed = { people: { name: string; email: string }[]; skipped: number; error?: string };
+
+/* Reads a CSV with an "email" column and an optional "name" column. Rows
+   with a bad email, or one already in the cohort or the file, are skipped. */
+function parseCsv(text: string, existing: Set<string>): Parsed {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length === 0) return { people: [], skipped: 0, error: "The file is empty." };
+  const cols = (line: string) => line.split(",").map((c) => c.trim().replace(/^"(.*)"$/, "$1"));
+  const header = cols(lines[0]).map((h) => h.toLowerCase());
+  const emailAt = header.findIndex((h) => h === "email" || h === "email address");
+  const nameAt = header.findIndex((h) => h === "name" || h === "full name");
+  if (emailAt === -1) return { people: [], skipped: 0, error: "The first row needs an “email” column." };
+
+  const seen = new Set(existing);
+  const people: Parsed["people"] = [];
+  let skipped = 0;
+  for (const line of lines.slice(1)) {
+    const row = cols(line);
+    const email = (row[emailAt] ?? "").toLowerCase();
+    if (!EMAIL.test(email) || seen.has(email)) {
+      skipped++;
+      continue;
+    }
+    seen.add(email);
+    people.push({ email, name: (nameAt === -1 ? "" : row[nameAt]) || email.split("@")[0] });
+  }
+  return { people, skipped };
+}
+
+function ImportDialog({
+  dialogRef,
+  existing,
+  onImport,
+}: {
+  dialogRef: RefObject<HTMLDialogElement | null>;
+  existing: CohortStudent[];
+  onImport: (people: { name: string; email: string }[]) => void;
+}) {
+  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [fileName, setFileName] = useState("");
+
+  async function read(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFileName(file.name);
+    setParsed(parseCsv(await file.text(), new Set(existing.map((s) => s.email))));
+  }
+
+  function reset() {
+    setParsed(null);
+    setFileName("");
+  }
+
+  const count = parsed?.people.length ?? 0;
+
+  return (
+    <dialog ref={dialogRef} aria-labelledby="import-title" className={dialogClass} onClose={reset}>
+      <h2 id="import-title" className="text-2xl">
+        Import students
+      </h2>
+      <p className="mt-2 leading-relaxed text-muted">
+        A CSV file with an <span className="font-medium text-ink">email</span> column, and a{" "}
+        <span className="font-medium text-ink">name</span> column if you have one. Each student gets an invite with the
+        cohort password.
+      </p>
+
+      <label className="mt-7 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 py-8 text-center transition-colors hover:bg-surface has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-teal">
+        <input type="file" accept=".csv,text/csv" onChange={read} className="sr-only" />
+        <span className="font-medium">{fileName || "Choose a CSV file"}</span>
+        <span className="text-sm text-muted">{fileName ? "Choose a different file" : "Up to a few hundred rows"}</span>
+      </label>
+
+      {parsed && (
+        <div role="status" className="mt-5">
+          {parsed.error ? (
+            <p className="text-danger">{parsed.error}</p>
+          ) : (
+            <>
+              <p>
+                <span className="font-medium">{count}</span> new {count === 1 ? "student" : "students"} to invite
+                {parsed.skipped > 0 && (
+                  <span className="text-muted">
+                    {" "}
+                    · {parsed.skipped} skipped (invalid or already in the cohort)
+                  </span>
+                )}
+              </p>
+              {count > 0 && (
+                <ul className="mt-3 max-h-40 divide-y divide-line overflow-y-auto rounded-xl border border-line text-sm">
+                  {parsed.people.map((p) => (
+                    <li key={p.email} className="flex justify-between gap-4 px-4 py-2.5">
+                      <span className="truncate">{p.name}</span>
+                      <span className="truncate text-muted">{p.email}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="mt-8 flex flex-wrap justify-end gap-3">
+        <Button type="button" variant="outline" onClick={() => dialogRef.current?.close()}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          disabled={count === 0}
+          onClick={() => {
+            if (!parsed) return;
+            onImport(parsed.people);
+            dialogRef.current?.close();
+          }}
+        >
+          {count > 0 ? `Invite ${count} ${count === 1 ? "student" : "students"}` : "Invite students"}
+        </Button>
+      </div>
+    </dialog>
+  );
+}
+
+/* ---------------------------------------------------------------- Manage one */
+
+function ManageDialog({
+  dialogRef,
+  student: s,
+  limits,
+  onSignOutDevice,
+  onResendInvite,
+  onRevoke,
+}: {
+  dialogRef: RefObject<HTMLDialogElement | null>;
+  student: CohortStudent | null;
+  limits: typeof Limits;
+  onSignOutDevice: (deviceId: string) => void;
+  onResendInvite: () => void;
+  onRevoke: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <dialog ref={dialogRef} aria-labelledby="manage-title" className={dialogClass} onClose={() => setConfirming(false)}>
+      {s && (
+        <>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 id="manage-title" className="text-2xl">
+                {s.name}
+              </h2>
+              <p className="mt-1 truncate text-muted">{s.email}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              aria-label="Close"
+              className="-mt-1 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-muted hover:bg-surface hover:text-ink"
+            >
+              ×
+            </button>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted">
+            <StatusChip student={s} />
+            <span>
+              {s.attended} of {limits.classesHeld} classes attended
+            </span>
+          </div>
+
+          <section className="mt-8">
+            <h3 className="text-lg">
+              Devices <span className="font-sans text-base font-normal text-muted">· {s.devices.length} of {limits.maxDevices}</span>
+            </h3>
+            {s.devices.length === 0 ? (
+              <p className="mt-3 text-muted">
+                {s.status === "invited" ? "Not signed in yet." : "Not signed in on any device."}
+              </p>
+            ) : (
+              <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+                {s.devices.map((d) => (
+                  <li key={d.id} className="flex items-center justify-between gap-4 px-5 py-3.5">
+                    <div className="min-w-0">
+                      <p className="truncate">{d.label}</p>
+                      <p className="text-sm text-muted">Last seen {d.lastSeen}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSignOutDevice(d.id)}
+                      className="shrink-0 text-[0.95rem] font-medium text-teal-deep hover:text-teal"
+                    >
+                      Sign out
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-sm text-muted">
+              A third sign-in signs out their oldest device and alerts you.
+            </p>
+          </section>
+
+          {s.captureAlerts.length > 0 && (
+            <section className="mt-8">
+              <h3 className="text-lg">Capture alerts</h3>
+              <ul className="mt-3 space-y-2.5">
+                {s.captureAlerts.map((a) => (
+                  <li key={a.id} className="flex gap-3 rounded-xl bg-danger-soft px-5 py-3.5 text-danger">
+                    <span className="mt-0.5 shrink-0">{Icons.videoOff}</span>
+                    <span>
+                      {a.what}
+                      <span className="block text-sm opacity-80">{a.when}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <div className="mt-9 border-t border-line pt-7">
+            {confirming ? (
+              <div role="alert">
+                <p className="font-medium">Revoke {s.name.split(" ")[0]}&apos;s access?</p>
+                <p className="mt-1.5 leading-relaxed text-muted">
+                  They&apos;re signed out of every device now and can&apos;t sign in with the cohort password until you
+                  restore them.
+                </p>
+                <div className="mt-5 flex flex-wrap justify-end gap-3">
+                  <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="button" variant="danger" onClick={onRevoke}>
+                    Revoke access
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap justify-between gap-3">
+                {s.status === "invited" ? (
+                  <Button type="button" variant="outline" onClick={onResendInvite}>
+                    Resend invite
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <Button type="button" variant="danger" onClick={() => setConfirming(true)}>
+                  Revoke access
+                </Button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </dialog>
+  );
+}

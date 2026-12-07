@@ -36,6 +36,7 @@
   --color-on-dark-2: rgba(247, 244, 238, 0.58);
   --color-line-dark: rgba(247, 244, 238, 0.22);
   --color-danger: #a3271b;
+  --color-danger-soft: #fbeae7;
   /* Recording, on the dark classroom. `rec` for text and dots; the strong
      pair fills red buttons (white text passes 4.5:1). */
   --color-rec: #ef6a55;

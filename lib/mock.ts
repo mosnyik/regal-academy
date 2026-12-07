@@ -359,3 +359,62 @@ export const cohortAdmin = {
   /* "Today" in the mock data: the evening of week 4's class. */
   today: "2027-02-18",
 };
+
+/* Admin students page, following design/10-admin-students.png. A cohort of
+   48: the five from the mockup, then generated ones so the counts add up. */
+export type StudentStatus = "active" | "invited" | "revoked";
+
+export type CohortStudent = {
+  id: string;
+  name: string;
+  email: string;
+  status: StudentStatus;
+  /* Classes attended so far, out of classesHeld. */
+  attended: number;
+  devices: { id: string; label: string; lastSeen: string }[];
+  captureAlerts: { id: string; what: string; when: string }[];
+};
+
+export const studentLimits = { maxDevices: 2, classesHeld: 4 };
+
+export const cohortOptions = ["Spring Cohort 2027"];
+
+const laptop = (id: string) => ({ id: `${id}-d1`, label: "Chrome on Windows", lastSeen: "Today, 19:02" });
+const phone = (id: string) => ({ id: `${id}-d2`, label: "Safari on iPhone", lastSeen: "Today, 19:05" });
+
+const firstNames = ["Adaeze", "Bayo", "Chiamaka", "Dapo", "Efe", "Femi", "Gbenga", "Halima", "Ini", "Jide", "Kemi", "Lola", "Musa", "Nkechi", "Ola", "Pelumi", "Rotimi", "Sade", "Tunde", "Uche", "Yemi", "Zainab"];
+const lastNames = ["Adebayo", "Bassey", "Chukwu", "Danjuma", "Egwu", "Fashola", "Garba", "Hassan", "Ibekwe", "Jaja", "Kalu", "Lawal", "Mohammed", "Nnamdi", "Ojo", "Peters", "Quadri", "Raji", "Sanni", "Taiwo"];
+
+export const cohortStudents: CohortStudent[] = [
+  { id: "s1", name: "Tolu Adeyemi", email: "tolu.adeyemi@mail.com", status: "active", attended: 4, devices: [laptop("s1"), phone("s1")], captureAlerts: [] },
+  { id: "s2", name: "Ifeoma Nwosu", email: "ifeoma.n@mail.com", status: "active", attended: 4, devices: [laptop("s2")], captureAlerts: [] },
+  {
+    id: "s3",
+    name: "Chidi Okeke",
+    email: "chidi.okeke@mail.com",
+    status: "active",
+    attended: 3,
+    devices: [{ id: "s3-d1", label: "Chrome on macOS", lastSeen: "Today, 19:01" }],
+    captureAlerts: [
+      { id: "s3-a1", what: "Screen recording started during class", when: "Thu, 11 Feb · 20:14" },
+      { id: "s3-a2", what: "Screen recording started during class", when: "Today · 19:22" },
+    ],
+  },
+  { id: "s4", name: "Amaka Eze", email: "amaka.eze@mail.com", status: "active", attended: 4, devices: [laptop("s4"), phone("s4")], captureAlerts: [] },
+  { id: "s5", name: "Kunle Bello", email: "kunle.bello@mail.com", status: "revoked", attended: 1, devices: [], captureAlerts: [] },
+  ...Array.from({ length: 43 }, (_, i): CohortStudent => {
+    const id = `s${i + 6}`;
+    const first = firstNames[i % firstNames.length];
+    const last = lastNames[(i * 7) % lastNames.length];
+    const invited = i >= 40; // The last three haven't accepted their invite.
+    return {
+      id,
+      name: `${first} ${last}`,
+      email: `${first}.${last}${i}@mail.com`.toLowerCase(),
+      status: invited ? "invited" : "active",
+      attended: invited ? 0 : i % 5 === 0 ? 3 : 4,
+      devices: invited ? [] : i % 3 === 0 ? [laptop(id)] : [laptop(id), phone(id)],
+      captureAlerts: [],
+    };
+  }),
+];
