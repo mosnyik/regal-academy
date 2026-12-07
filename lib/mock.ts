@@ -276,3 +276,23 @@ export const community = {
   ],
   houseRules: "Be kind, keep it about the course and careers, and don't post class slides or recordings.",
 };
+
+/* Sign-in (design/01-sign-in.png). Who may sign in, and with what. Once the
+   data layer is in place this comes from the accounts and cohorts tables, with
+   hashed passwords and the 6-digit code emailed rather than fixed. These are
+   development values only. */
+export type AccountRole = "student" | "instructor" | "admin" | "owner";
+
+export const signInDirectory: {
+  cohortPassword: string;
+  staffCode: string;
+  accounts: { email: string; role: AccountRole; active: boolean; password?: string }[];
+} = {
+  cohortPassword: "spring-cohort-dev",
+  staffCode: "246810",
+  accounts: [
+    { email: student.email, role: "student", active: true },
+    { email: "former.student@example.com", role: "student", active: false },
+    { email: "coach.debbie@example.com", role: "instructor", active: true, password: "staff-password-dev" },
+  ],
+};
