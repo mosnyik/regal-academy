@@ -94,12 +94,12 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
           >
             <SlideContent slide={liveClass.slide} />
 
-            {/* Watermark: names the viewer on any screenshot or screen recording. */}
+            {/* Watermark: marks any screenshot or screen recording with Regal's website. */}
             <p
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[18deg] text-[3cqw] tracking-wide whitespace-nowrap text-ink/[0.07] select-none lg:text-2xl"
             >
-              {viewer.email} · {liveClass.date} 19:42
+              regalcyberacademy.com
             </p>
 
             {/* Reactions from the class, rising on the slide */}
