@@ -24,7 +24,7 @@ export function Logo({ tone = "color", className }: { tone?: "color" | "on-dark"
 
 /* ---------------------------------------------------------------- Button */
 
-type ButtonVariant = "primary" | "light" | "outline" | "outline-dark";
+type ButtonVariant = "primary" | "light" | "outline" | "outline-dark" | "danger";
 type ButtonSize = "md" | "lg";
 
 const buttonBase =
@@ -35,6 +35,8 @@ const buttonVariants: Record<ButtonVariant, string> = {
   light: "bg-white text-ink hover:bg-teal-soft",
   outline: "border border-line-strong text-ink hover:bg-surface",
   "outline-dark": "border border-line-dark text-white hover:bg-white/10",
+  /* Stops or ends something for everyone: End class, Stop recording. */
+  danger: "bg-rec-strong text-white hover:bg-rec-deep",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {

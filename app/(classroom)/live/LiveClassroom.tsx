@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useFullscreen } from "./useFullscreen";
+import { LiveTimer, SlideContent, TabButton } from "../shared";
 import { Icons } from "@/components/Icons";
 import { ButtonLink, Logo } from "@/components/ui";
 import type { ChatMessage, liveClass as LiveClassData } from "@/lib/mock";
@@ -91,17 +92,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
               (fullscreen.active ? "max-w-[calc((100dvh-6rem)*16/9)]" : "")
             }
           >
-            <div className="px-[6cqw] pt-[4cqw] lg:px-[8%] lg:pt-[6%] lg:pb-8">
-              <p className="text-[2.6cqw] font-medium text-teal-deep lg:text-base">{liveClass.slide.eyebrow}</p>
-              <h2 className="mt-[1.5cqw] max-w-[18ch] text-[4.6cqw] leading-tight font-semibold tracking-[-0.035em] lg:mt-5 lg:text-5xl">
-                {liveClass.slide.title}
-              </h2>
-              <ol className="mt-[2.5cqw] list-decimal space-y-[0.6cqw] pr-[26cqw] pl-[4cqw] text-[2.7cqw] lg:mt-12 lg:space-y-5 lg:pr-0 lg:pl-7 lg:text-2xl">
-                {liveClass.slide.points.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ol>
-            </div>
+            <SlideContent slide={liveClass.slide} />
 
             {/* Watermark: names the viewer on any screenshot or screen recording. */}
             <p
@@ -186,38 +177,6 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
         <ChatPanel initialChat={initialChat} viewerName={viewer.name} />
       </div>
     </div>
-  );
-}
-
-/* ---------------------------------------------------------------- Timer */
-
-function LiveTimer({ startSeconds, compact = false }: { startSeconds: number; compact?: boolean }) {
-  const [seconds, setSeconds] = useState(startSeconds);
-
-  useEffect(() => {
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const clock = `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
-
-  if (compact) {
-    return (
-      <span className="text-mint tabular-nums">
-        <span className="mr-1.5 inline-block size-1.5 translate-y-[-1px] rounded-full bg-mint" aria-hidden="true" />
-        Live<span aria-hidden="true"> {clock}</span>
-      </span>
-    );
-  }
-
-  return (
-    <p className="inline-flex h-11 items-center gap-2.5 rounded-full border border-mint/40 px-4 text-mint tabular-nums">
-      <span className="size-2 rounded-full bg-mint" aria-hidden="true" />
-      <span>
-        Live<span aria-hidden="true"> · {clock}</span>
-      </span>
-    </p>
   );
 }
 
@@ -322,23 +281,6 @@ function ChatPanel({ initialChat, viewerName }: { initialChat: ChatMessage[]; vi
         </label>
       </form>
     </aside>
-  );
-}
-
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={
-        "-mb-px inline-flex items-center border-b-2 pb-4 transition-colors " +
-        (active ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink")
-      }
-    >
-      {children}
-    </button>
   );
 }
 

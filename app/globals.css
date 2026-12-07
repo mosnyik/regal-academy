@@ -36,11 +36,23 @@
   --color-on-dark-2: rgba(247, 244, 238, 0.58);
   --color-line-dark: rgba(247, 244, 238, 0.22);
   --color-danger: #a3271b;
+  /* Recording, on the dark classroom. `rec` for text and dots; the strong
+     pair fills red buttons (white text passes 4.5:1). */
+  --color-rec: #ef6a55;
+  --color-rec-strong: #cf3f30;
+  --color-rec-deep: #b3342a;
 
   /* Star rating only (class feedback). */
   --color-star: #e2a43a;
   --color-star-soft: #fdf4e3;
   --color-star-line: #f0d6a4;
+
+  /* A bar of the live microphone level, rising and falling. */
+  --animate-level: level 0.9s ease-in-out infinite alternate;
+  @keyframes level {
+    0% { transform: scaleY(0.35); }
+    100% { transform: scaleY(1); }
+  }
 
   /* A reaction rises into view on the live slide, holds, then fades. */
   --animate-reaction: reaction 4s ease-out forwards;
@@ -74,7 +86,8 @@ h1, h2, h3, h4 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-reaction {
+  .animate-reaction,
+  .animate-level {
     animation-name: none;
   }
 }

@@ -296,3 +296,41 @@ export const signInDirectory: {
     { email: "coach.debbie@example.com", role: "instructor", active: true, password: "staff-password-dev" },
   ],
 };
+
+/* Instructor's live room, following design/08-instructor-live-room.png.
+   The same class as liveClass, seen by the instructor teaching it. */
+export const teaching = {
+  /* Live counts from the class's reaction buttons. */
+  pulse: { gotIt: 31, slowDown: 4 },
+  chat: [
+    {
+      id: "t1",
+      author: "Chidi O.",
+      time: "19:31",
+      body: "Does this apply to cloud providers too?",
+      question: true,
+      answered: true,
+    },
+    {
+      id: "t2",
+      author: "Coach Debbie",
+      time: "19:33",
+      body: "Cloud providers most of all. Their controls become your controls.",
+      role: "you",
+    },
+    { id: "t3", author: "Amaka E.", time: "19:38", body: "The SOC 2 report example helped a lot." },
+    { id: "t4", author: "Tolu A.", time: "19:41", body: "Is a SOC 2 Type I ever enough on its own?", question: true },
+    { id: "t5", author: "Ifeoma N.", time: "19:44", body: "How often should vendor reviews repeat?", question: true },
+  ] satisfies ChatMessage[] as ChatMessage[],
+  /* The first few of the class; the rest are counted, not listed. */
+  people: [
+    { id: "p1", name: "Tolu Adeyemi", handRaised: true },
+    { id: "p2", name: "Ifeoma Nwosu", handRaised: true },
+    { id: "p3", name: "Amaka Eze" },
+    { id: "p4", name: "Bisi Kolawole" },
+    { id: "p5", name: "Chidi Okeke" },
+    { id: "p6", name: "Emeka Obi" },
+    { id: "p7", name: "Funmi Bello" },
+    { id: "p8", name: "Grace Mensah" },
+  ] as { id: string; name: string; handRaised?: boolean }[],
+};
