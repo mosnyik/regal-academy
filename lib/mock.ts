@@ -1,3 +1,5 @@
+import type { StaffRole } from "./roles";
+
 /* Mock data for building the screens. Replace with real queries once auth and
    the data layer are in place. Values follow design/02-student-dashboard.png. */
 
@@ -335,8 +337,14 @@ export const teaching = {
   ] as { id: string; name: string; handRaised?: boolean }[],
 };
 
-/* Staff area, following design/09-admin-classes.png. */
-export const staffUser = { name: "Grace Okafor", role: "Admin" };
+/* Staff area. Who is signed in: the owner, so every staff page is reachable
+   while there's no auth. Mockups 09 and 10 show Grace Okafor (Admin); switch
+   to her here to see the staff area as an admin sees it. */
+export const staffUser: { name: string; email: string; role: StaffRole } = {
+  name: "Samuel Adebayo",
+  email: "samuel.adebayo@mail.com",
+  role: "owner",
+};
 
 export const instructors = ["Coach Debbie"];
 
@@ -436,4 +444,13 @@ export const staffInvites: StaffInvite[] = [
   { token: "dev-invite-admin", email: "grace.okafor@mail.com", name: "Grace Okafor", role: "admin", invitedBy: "Samuel Adebayo", status: "pending" },
   { token: "dev-invite-used", email: "used.invite@mail.com", name: "Used Invite", role: "instructor", invitedBy: "Samuel Adebayo", status: "accepted" },
   { token: "dev-invite-expired", email: "late.invite@mail.com", name: "Late Invite", role: "instructor", invitedBy: "Samuel Adebayo", status: "expired" },
+];
+
+/* The academy's staff, following design/11-owner-team-and-roles.png. */
+export type TeamMember = { id: string; name: string; email: string; role: StaffRole; lastActive: string };
+
+export const team: TeamMember[] = [
+  { id: "m1", name: "Samuel Adebayo", email: "samuel.adebayo@mail.com", role: "owner", lastActive: "Now" },
+  { id: "m2", name: "Grace Okafor", email: "grace.okafor@mail.com", role: "admin", lastActive: "2 hours ago" },
+  { id: "m3", name: "Coach Debbie", email: "debbie.ibinayo@mail.com", role: "instructor", lastActive: "Live now" },
 ];
