@@ -418,3 +418,22 @@ export const cohortStudents: CohortStudent[] = [
     };
   }),
 ];
+
+/* Staff invitations, following design/12-staff-invite.png. The owner invites
+   staff by email; the link holds a token. Once the data layer is in place
+   the token is long and random, stored hashed, and expires after 7 days. */
+export type StaffInvite = {
+  token: string;
+  email: string;
+  name: string;
+  role: Exclude<AccountRole, "student">;
+  invitedBy: string;
+  status: "pending" | "accepted" | "expired";
+};
+
+export const staffInvites: StaffInvite[] = [
+  { token: "dev-invite-debbie", email: "debbie.ibinayo@mail.com", name: "Debbie Ibinayo", role: "instructor", invitedBy: "Samuel Adebayo", status: "pending" },
+  { token: "dev-invite-admin", email: "grace.okafor@mail.com", name: "Grace Okafor", role: "admin", invitedBy: "Samuel Adebayo", status: "pending" },
+  { token: "dev-invite-used", email: "used.invite@mail.com", name: "Used Invite", role: "instructor", invitedBy: "Samuel Adebayo", status: "accepted" },
+  { token: "dev-invite-expired", email: "late.invite@mail.com", name: "Late Invite", role: "instructor", invitedBy: "Samuel Adebayo", status: "expired" },
+];
