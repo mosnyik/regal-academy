@@ -29,7 +29,7 @@ export default function LabPage() {
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div>
           <Eyebrow className="mb-3">{timetable.cohort}</Eyebrow>
-          <h1 className="text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">Lab</h1>
+          <h1 className="text-4xl md:text-5xl">Lab</h1>
           <p className="mt-4 text-muted">{lab.intro}</p>
         </div>
         <LabButton connected={connected} variant="outline">
@@ -49,7 +49,7 @@ export default function LabPage() {
           <p className="font-medium text-teal-deep">
             This week · {current.module}
           </p>
-          <h2 className="mt-4 text-3xl leading-tight md:text-[2.25rem]">{current.title}</h2>
+          <h2 className="mt-4 text-3xl md:text-[2.25rem]">{current.title}</h2>
           <p className="mt-6 max-w-[60ch] leading-relaxed text-muted">{current.brief}</p>
 
           <div className="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-1 text-muted">
@@ -88,7 +88,7 @@ export default function LabPage() {
               <p className="mt-1 text-sm text-muted">{feedback.when}</p>
             </div>
           </div>
-          <blockquote className="mt-6 font-display text-xl leading-relaxed font-medium tracking-[-0.01em]">
+          <blockquote className="mt-6 text-lg leading-relaxed">
             &ldquo;{feedback.quote}&rdquo;
           </blockquote>
           <details className="group mt-6">
@@ -125,12 +125,12 @@ export default function LabPage() {
                 (e.status === "in-progress" ? "-mx-4 rounded-xl border-transparent bg-surface px-4 sm:-mx-6 sm:px-6" : "")
               }
             >
-              <p className="w-8 shrink-0 font-display text-2xl font-medium tracking-[-0.02em] text-muted sm:w-12">
+              <p className="w-8 shrink-0 font-display text-2xl text-muted sm:w-12">
                 <span className="sr-only">Week </span>
                 {String(e.week).padStart(2, "0")}
               </p>
               <div className="min-w-0 flex-1">
-                <h3 className="text-lg leading-snug">{e.title}</h3>
+                <h3 className="text-lg">{e.title}</h3>
                 <p className="mt-1 text-muted">{e.topic}</p>
                 <div className="mt-2 text-sm sm:hidden">
                   <ExerciseState exercise={e} />

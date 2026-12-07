@@ -50,7 +50,7 @@ async function Invite({ params }: { params: PageProps<"/invite/[token]">["params
         headline={<>This link can&apos;t be used.</>}
         body="Invitations work once, and only for 7 days."
       >
-        <h1 className="text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">
+        <h1 className="text-4xl md:text-5xl">
           {used ? "Already set up" : "Invitation expired"}
         </h1>
         <p className="mt-4 text-lg leading-relaxed text-muted">

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-// Two fonts only (see design/BRIEF.md), self-hosted from the packages.
-// Headings: Plus Jakarta Sans. Body: Inter.
-import "@fontsource-variable/plus-jakarta-sans/wght.css";
+// Two fonts, the same as regal-landing (see design/BRIEF.md), self-hosted from the packages.
+// Headings: Bebas Neue. Body: Inter.
+import "@fontsource/bebas-neue/latin-400.css";
 import "@fontsource-variable/inter/wght.css";
 import "./globals.css";
 

@@ -23,7 +23,7 @@ export default function ClassFeedbackPage() {
           Skip
         </Link>
       </div>
-      <h1 className="mt-1.5 text-[1.75rem] leading-tight compact:text-2xl font-semibold tracking-[-0.035em] sm:mt-0 sm:text-4xl md:text-5xl">
+      <h1 className="mt-1.5 text-[1.75rem] compact:text-2xl sm:mt-0 sm:text-4xl md:text-5xl">
         How was tonight&apos;s class?
       </h1>
       <p className="mt-5 hidden max-w-[60ch] leading-relaxed text-muted sm:block">

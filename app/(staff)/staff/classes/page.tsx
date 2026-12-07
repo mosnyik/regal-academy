@@ -42,7 +42,7 @@ export default function StaffClassesPage() {
       <FeaturePanel className="mt-12 flex flex-col gap-7 px-7 py-9 md:px-12 md:py-12 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="font-medium text-teal-deep">Recordings</p>
-          <h2 className="mt-3 text-2xl leading-snug md:text-[1.75rem]">
+          <h2 className="mt-3 text-2xl md:text-[1.75rem]">
             {ended ? "The cohort has ended. Recordings can be released." : `Release opens when the cohort ends on ${endsOn}.`}
           </h2>
           <p className="mt-4 max-w-[62ch] leading-relaxed text-muted">

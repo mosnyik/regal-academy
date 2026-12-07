@@ -51,7 +51,7 @@ export function SlideContent({ slide }: { slide: (typeof LiveClassData)["slide"]
   return (
     <div className="px-[6cqw] pt-[4cqw] lg:px-[8%] lg:pt-[6%] lg:pb-8">
       <p className="text-[2.6cqw] font-medium text-teal-deep lg:text-base">{slide.eyebrow}</p>
-      <h2 className="mt-[1.5cqw] max-w-[18ch] text-[4.6cqw] leading-tight font-semibold tracking-[-0.035em] lg:mt-5 lg:text-5xl">
+      <h2 className="mt-[1.5cqw] max-w-[18ch] text-[4.6cqw] lg:mt-5 lg:text-5xl">
         {slide.title}
       </h2>
       <ol className="mt-[2.5cqw] list-decimal space-y-[0.6cqw] pr-[26cqw] pl-[4cqw] text-[2.7cqw] lg:mt-12 lg:space-y-5 lg:pr-[min(30%,380px)] lg:pl-7 lg:text-2xl">

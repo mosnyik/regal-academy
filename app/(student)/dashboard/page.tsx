@@ -22,13 +22,13 @@ export default function DashboardPage() {
             <span className="size-2 rounded-full bg-mint" aria-hidden="true" />
             Next live class
           </p>
-          <h2 className="mt-4 text-2xl leading-snug md:text-[2rem]">{nextClass.title}</h2>
+          <h2 className="mt-4 text-2xl md:text-[2rem]">{nextClass.title}</h2>
           <p className="mt-4 text-muted">
             {nextClass.when} · with {nextClass.instructor}
           </p>
         </div>
         <div className="shrink-0">
-          <p className="font-display text-2xl font-medium tracking-[-0.02em]">Starts in {nextClass.startsIn}</p>
+          <p className="font-display text-2xl">Starts in {nextClass.startsIn}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <ButtonLink href="/live" arrow>
               Join class
@@ -70,7 +70,7 @@ export default function DashboardPage() {
               <li key={`${item.week}`} className="flex items-center gap-6 border-b border-line py-5 sm:gap-10">
                 <div className="w-10 shrink-0 leading-none">
                   <p className="text-sm text-muted">{item.day}</p>
-                  <p className="mt-1.5 font-display text-[1.75rem] font-medium tracking-[-0.02em]">{item.date}</p>
+                  <p className="mt-1.5 font-display text-[1.75rem]">{item.date}</p>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{item.title}</p>

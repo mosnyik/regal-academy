@@ -10,4 +10,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Design brief
 
-Follow `design/BRIEF.md`. Typography: two fonts only — Plus Jakarta Sans for headings (`font-display`), Inter for body and UI (`font-sans`). Don't add other fonts.
+Follow `design/BRIEF.md`. Typography: two fonts only — Bebas Neue for headings (`font-display`), Inter for body and UI (`font-sans`). Don't add other fonts.

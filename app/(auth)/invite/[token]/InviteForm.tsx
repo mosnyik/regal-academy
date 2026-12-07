@@ -23,7 +23,7 @@ export function InviteForm({ token, email, name, note }: { token: string; email:
         <span className="inline-flex size-11 items-center justify-center rounded-full bg-ink text-white" aria-hidden="true">
           {Icons.check}
         </span>
-        <h1 className="mt-6 text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">You&apos;re all set</h1>
+        <h1 className="mt-6 text-4xl md:text-5xl">You&apos;re all set</h1>
         <p className="mt-4 text-lg leading-relaxed text-muted">
           Sign in with {state.email} and your new password. We&apos;ll email you a 6-digit code to finish signing in.
         </p>
@@ -52,7 +52,7 @@ export function InviteForm({ token, email, name, note }: { token: string; email:
 
   return (
     <>
-      <h1 className="text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">Set up your account</h1>
+      <h1 className="text-4xl md:text-5xl">Set up your account</h1>
       <p className="mt-4 text-lg text-muted">{email}</p>
       <p className="mt-1 text-muted lg:hidden">{note}</p>
 

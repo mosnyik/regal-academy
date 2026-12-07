@@ -58,7 +58,7 @@ export default function TimetablePage() {
               return (
                 <tr key={s.week} aria-current="date">
                   <td className={`${cell} rounded-l-xl pl-4 align-top sm:pl-5 sm:align-middle md:pl-7`}>
-                    <span className="font-display text-2xl font-medium tracking-[-0.02em]">{week}</span>
+                    <span className="font-display text-2xl">{week}</span>
                   </td>
                   <td className={`${cell} hidden md:table-cell`}>{date}</td>
                   <td className={`${cell} rounded-r-xl pr-4 font-medium sm:rounded-r-none`}>
@@ -82,7 +82,7 @@ export default function TimetablePage() {
             return (
               <tr key={s.week}>
                 <td className={`${cell} align-top sm:align-middle`}>
-                  <span className="font-display text-2xl font-medium tracking-[-0.02em]">{week}</span>
+                  <span className="font-display text-2xl">{week}</span>
                 </td>
                 <td className={`${cell} hidden md:table-cell ${done ? "text-muted" : ""}`}>{date}</td>
                 <td className={`${cell} pr-4 ${done ? "text-muted" : ""}`}>

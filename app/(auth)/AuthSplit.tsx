@@ -5,8 +5,8 @@ import { Logo } from "@/components/ui";
    (design/01-sign-in.png, design/12-staff-invite.png): a headline panel on
    the left, the form on the right. The mockups' deep teal panel is a light
    grey one here, to keep the app mostly white like regalcyberacademy.com.
-   Their serif and italic headlines follow the brief instead: Plus Jakarta
-   Sans, with the emphasis in teal. On phones the panel is dropped and the logo sits above
+   Their serif and italic headlines follow the brief instead: Bebas Neue,
+   with the emphasis in teal. On phones the panel is dropped and the logo sits above
    the form.
 
    The page fits one screen: the panel's type and spacing scale with the
@@ -29,7 +29,7 @@ export function AuthSplit({
 
         <div className="my-auto max-w-[620px] py-[clamp(1.5rem,5vh,4rem)]">
           <p className="font-medium text-teal-deep">{eyebrow}</p>
-          <p className="mt-[clamp(1rem,3vh,2rem)] font-display text-[clamp(2.25rem,min(6.4vh,4.4vw),3.75rem)] leading-[1.12] font-semibold tracking-[-0.035em]">
+          <p className="mt-[clamp(1rem,3vh,2rem)] font-display text-[clamp(2.5rem,min(7.4vh,5vw),4.5rem)] leading-[1.02]">
             {headline}
           </p>
           <div className="mt-[clamp(1.25rem,4.5vh,3rem)] h-px w-20 bg-line-strong" aria-hidden="true" />

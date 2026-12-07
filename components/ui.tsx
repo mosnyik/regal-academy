@@ -149,7 +149,7 @@ export function PageHeader({ eyebrow, title, aside }: { eyebrow?: ReactNode; tit
     <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
       <div>
         {eyebrow && <Eyebrow className="mb-3">{eyebrow}</Eyebrow>}
-        <h1 className="text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">{title}</h1>
+        <h1 className="text-4xl md:text-5xl">{title}</h1>
       </div>
       {aside && <div className="pb-1.5">{aside}</div>}
     </header>

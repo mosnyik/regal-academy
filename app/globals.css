@@ -10,9 +10,11 @@
    hairline rules instead of shadows. The app sits on white rather than the
    landing page's ivory. See design/BRIEF.md. */
 @theme {
-  /* Two fonts only. Gives `font-sans` (default) and `font-display`. */
+  /* Two fonts, as on regalcyberacademy.com: Inter for text and Bebas Neue
+     (capitals only, one weight) for headings. Gives `font-sans` (default)
+     and `font-display`. */
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Plus Jakarta Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bebas Neue", "Arial Narrow", Impact, sans-serif;
 
   /* Ink and paper */
   --color-ink: #0b2e33;
@@ -75,10 +77,16 @@ body {
   font-family: var(--font-sans);
 }
 
-h1, h2, h3, h4 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+/* Bebas Neue has one weight; a bolder one would be faked by the browser.
+   In the base layer so a utility class on a heading still wins. */
+@layer base {
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
 }
 
 :focus-visible {

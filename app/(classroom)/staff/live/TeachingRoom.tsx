@@ -64,7 +64,7 @@ export function TeachingRoom({ liveClass, teaching, instructor }: Props) {
           <p className="font-medium text-teal-deep">
             Week {liveClass.week} · {liveClass.title}
           </p>
-          <h1 className="mt-4 text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">Class ended</h1>
+          <h1 className="mt-4 text-4xl md:text-5xl">Class ended</h1>
           <dl className="mt-10 grid grid-cols-3 gap-6 border-y border-line py-7">
             <Stat label="Taught for" value={formatClock(ended.seconds)} />
             <Stat label="Questions" value={`${questions.filter((q) => q.answered).length} of ${questions.length} answered`} />
@@ -339,7 +339,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="mt-1.5 font-display text-lg font-semibold tabular-nums">{value}</dd>
+      <dd className="mt-1.5 font-display text-lg tabular-nums">{value}</dd>
     </div>
   );
 }

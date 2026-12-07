@@ -70,7 +70,7 @@ export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
         <div>
           <Eyebrow className="mb-3">Cohort</Eyebrow>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <h1 className="text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">Students</h1>
+            <h1 className="text-4xl md:text-5xl">Students</h1>
             <label className="sr-only" htmlFor="cohort-select">
               Cohort
             </label>
@@ -292,7 +292,7 @@ function StatCard({
             label
           )}
         </p>
-        <p className="mt-1 font-display text-3xl font-semibold tracking-[-0.035em] tabular-nums sm:text-4xl md:text-5xl">{value}</p>
+        <p className="mt-1 font-display text-3xl tabular-nums sm:text-4xl md:text-5xl">{value}</p>
       </div>
       {action}
     </Card>

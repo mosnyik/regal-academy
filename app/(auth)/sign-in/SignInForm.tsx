@@ -24,7 +24,7 @@ export function SignInForm() {
 
   return (
     <>
-      <h1 className="text-4xl leading-tight font-semibold tracking-[-0.035em] md:text-5xl">Welcome back</h1>
+      <h1 className="text-4xl md:text-5xl">Welcome back</h1>
       <p className="mt-4 text-lg text-muted">{subtitles[state.step]}</p>
 
       {/* key: each step mounts fresh, so its field takes focus. */}
