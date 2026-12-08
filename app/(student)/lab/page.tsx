@@ -3,34 +3,40 @@ import type { ReactNode } from "react";
 import { Icons } from "@/components/Icons";
 import { Avatar, Card, FeaturePanel, Eyebrow, SectionHeader, buttonClass } from "@/components/ui";
 import { formatSessionDate } from "@/lib/calendar";
+import { requireStudent } from "@/lib/auth";
+import { cohortSessions, format } from "@/lib/data/classes";
+import { labExercises, latestLabFeedback, type Exercise } from "@/lib/data/student";
 import { labConfig } from "@/lib/lab-handoff";
-import { lab, timetable, type Exercise } from "@/lib/mock";
 
 export const metadata: Metadata = { title: "Lab" };
 
-/* "25 Feb" for a YYYY-MM-DD date. */
-function dayMonth(date: string) {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(`${date}T12:00:00Z`),
-  );
-}
+const INTRO = "One exercise a week, on the same kind of work you will do in a GRC role.";
 
-/* An exercise opens on the day of its class. */
-const opensOn = (week: number) => timetable.sessions.find((s) => s.week === week)?.date;
-
-export default function LabPage() {
+export default async function LabPage() {
+  const me = await requireStudent();
+  const tz = me.cohort.timeZone;
   const connected = labConfig() !== null;
-  const { current, feedback, exercises } = lab;
-  const done = exercises.filter((e) => e.status === "reviewed" || e.status === "submitted").length;
+  const [all, sessions] = await Promise.all([labExercises(me.id, me.cohort.id), cohortSessions(me.cohort.id)]);
+  const feedback = await latestLabFeedback(me.id, all);
+  const total = all.length;
+  // Exercises open with their class: list those open so far, and the next one.
+  const exercises = all.filter((e, i) => e.status !== "locked" || i === 0 || all[i - 1].status !== "locked");
+  const current = all.find((e) => e.status === "in-progress") ?? null;
+  const done = all.filter((e) => e.status === "reviewed" || e.status === "submitted").length;
   const lastShown = exercises.at(-1)?.week ?? 0;
+  /* An exercise opens on the day of its class: "25 Feb". */
+  const opensOn = (week: number) => {
+    const s = sessions.find((x) => x.week === week);
+    return s ? format(s.startsAt, tz, { day: "numeric", month: "short" }) : null;
+  };
 
   return (
     <>
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div>
-          <Eyebrow className="mb-3">{timetable.cohort}</Eyebrow>
+          <Eyebrow className="mb-3">{me.cohort.name}</Eyebrow>
           <h1 className="text-4xl md:text-5xl">Lab</h1>
-          <p className="mt-4 text-muted">{lab.intro}</p>
+          <p className="mt-4 text-muted">{INTRO}</p>
         </div>
         <LabButton connected={connected} variant="outline">
           Open Regal Lab {Icons.external}
@@ -45,47 +51,57 @@ export default function LabPage() {
 
       <div className="mt-10 grid grid-cols-1 gap-5 sm:mt-12 sm:gap-6 xl:grid-cols-[1.5fr_1fr]">
         {/* This week's exercise */}
-        <FeaturePanel className="px-6 py-8 sm:px-8 sm:py-10 md:px-14 md:py-12">
-          <p className="font-medium text-teal-deep">
-            This week · {current.module}
-          </p>
-          <h2 className="mt-4 text-3xl md:text-[2.25rem]">{current.title}</h2>
-          <p className="mt-6 max-w-[60ch] leading-relaxed text-muted">{current.brief}</p>
+        {current ? (
+          <FeaturePanel className="px-6 py-8 sm:px-8 sm:py-10 md:px-14 md:py-12">
+            <p className="font-medium text-teal-deep">This week · {current.module}</p>
+            <h2 className="mt-4 text-3xl md:text-[2.25rem]">{current.title}</h2>
+            <p className="mt-6 max-w-[60ch] leading-relaxed text-muted">{current.brief}</p>
 
-          <div className="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-1 text-muted">
-            <p>
-              Step {current.step} of {current.steps}: {current.stepName}
-            </p>
-            <p>Due {formatSessionDate(current.due)}</p>
-          </div>
-          <div
-            role="progressbar"
-            aria-label="Exercise progress"
-            aria-valuemin={0}
-            aria-valuemax={current.steps}
-            aria-valuenow={current.step - 1}
-            aria-valuetext={`On step ${current.step} of ${current.steps}`}
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-line"
-          >
+            <div className="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-1 text-muted">
+              <p>
+                Step {current.step} of {current.steps.length}
+                {current.steps[current.step - 1] && `: ${current.steps[current.step - 1]}`}
+              </p>
+              {current.dueOn && <p>Due {formatSessionDate(current.dueOn)}</p>}
+            </div>
             <div
-              className="h-full rounded-full bg-teal"
-              style={{ width: `${((current.step - 1) / (current.steps - 1)) * 100}%` }}
-            />
-          </div>
+              role="progressbar"
+              aria-label="Exercise progress"
+              aria-valuemin={0}
+              aria-valuemax={current.steps.length}
+              aria-valuenow={current.step - 1}
+              aria-valuetext={`On step ${current.step} of ${current.steps.length}`}
+              className="mt-3 h-1.5 overflow-hidden rounded-full bg-line"
+            >
+              <div
+                className="h-full rounded-full bg-teal"
+                style={{ width: `${((current.step - 1) / Math.max(1, current.steps.length - 1)) * 100}%` }}
+              />
+            </div>
 
-          <LabButton connected={connected} variant="primary" exercise={current.week} className="mt-8">
-            Continue in the lab {Icons.arrowRight}
-          </LabButton>
-        </FeaturePanel>
+            <LabButton connected={connected} variant="primary" exercise={current.week} className="mt-8">
+              Continue in the lab {Icons.arrowRight}
+            </LabButton>
+          </FeaturePanel>
+        ) : (
+          <FeaturePanel className="px-6 py-8 sm:px-8 sm:py-10 md:px-14 md:py-12">
+            <p className="font-medium text-teal-deep">This week</p>
+            <h2 className="mt-4 text-3xl md:text-[2.25rem]">Nothing in progress</h2>
+            <p className="mt-6 max-w-[60ch] leading-relaxed text-muted">
+              Your next exercise opens on the day of its class.
+            </p>
+          </FeaturePanel>
+        )}
 
         {/* Latest feedback from the coach */}
+        {feedback ? (
         <Card className="px-6 py-8 sm:px-8 sm:py-10">
           <p className="text-muted">Feedback on week {feedback.week}</p>
           <div className="mt-4 flex items-center gap-3">
             <Avatar name={feedback.coach} tone="teal" />
             <div className="leading-tight">
               <p className="font-medium">{feedback.coach}</p>
-              <p className="mt-1 text-sm text-muted">{feedback.when}</p>
+              <p className="mt-1 text-sm text-muted">{format(feedback.createdAt, tz, { weekday: "long", day: "numeric", month: "short" })}</p>
             </div>
           </div>
           <blockquote className="mt-6 text-lg leading-relaxed">
@@ -97,12 +113,18 @@ export default function LabPage() {
               <span className="hidden group-open:inline">Hide full feedback</span>
             </summary>
             <ul className="mt-4 space-y-3 border-l-2 border-teal-soft pl-5 leading-relaxed text-muted">
-              {feedback.more.map((point) => (
+              {feedback.points.map((point) => (
                 <li key={point}>{point}</li>
               ))}
             </ul>
           </details>
         </Card>
+        ) : (
+          <Card className="px-6 py-8 sm:px-8 sm:py-10">
+            <p className="text-muted">Feedback</p>
+            <p className="mt-4 leading-relaxed">Your coach&apos;s feedback on each exercise appears here once it&apos;s reviewed.</p>
+          </Card>
+        )}
       </div>
 
       {/* All exercises */}
@@ -111,7 +133,7 @@ export default function LabPage() {
           title="Exercises"
           action={
             <p className="text-sm text-muted">
-              {done} of {lab.totalExercises} done
+              {done} of {total} done
             </p>
           }
         />
@@ -133,18 +155,18 @@ export default function LabPage() {
                 <h3 className="text-lg">{e.title}</h3>
                 <p className="mt-1 text-muted">{e.topic}</p>
                 <div className="mt-2 text-sm sm:hidden">
-                  <ExerciseState exercise={e} />
+                  <ExerciseState exercise={e} opensOn={opensOn(e.week)} />
                 </div>
               </div>
               <div className="hidden sm:block">
-                <ExerciseState exercise={e} />
+                <ExerciseState exercise={e} opensOn={opensOn(e.week)} />
               </div>
             </li>
           ))}
         </ul>
-        {lastShown < lab.totalExercises && (
+        {lastShown < total && (
           <p className="mt-8 text-muted">
-            Weeks {lastShown + 1} to {lab.totalExercises} open as the course goes on.
+            Weeks {lastShown + 1} to {total} open as the course goes on.
           </p>
         )}
       </section>
@@ -152,7 +174,7 @@ export default function LabPage() {
   );
 }
 
-function ExerciseState({ exercise: e }: { exercise: Exercise }) {
+function ExerciseState({ exercise: e, opensOn }: { exercise: Exercise; opensOn: string | null }) {
   switch (e.status) {
     case "reviewed":
       return <p className="flex shrink-0 items-center gap-2 text-teal-deep">{Icons.check} Reviewed</p>;
@@ -161,13 +183,11 @@ function ExerciseState({ exercise: e }: { exercise: Exercise }) {
     case "in-progress":
       return (
         <p className="shrink-0 font-medium">
-          Step {e.step} of {lab.current.steps}
+          Step {e.step} of {e.steps.length}
         </p>
       );
-    case "locked": {
-      const date = opensOn(e.week);
-      return <p className="shrink-0 text-muted">{date ? `Opens ${dayMonth(date)}` : "Not open yet"}</p>;
-    }
+    case "locked":
+      return <p className="shrink-0 text-muted">{opensOn ? `Opens ${opensOn}` : "Not open yet"}</p>;
   }
 }
 

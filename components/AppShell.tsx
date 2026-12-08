@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Icons } from "./Icons";
 import { Avatar, Logo } from "./ui";
+import { signOut } from "@/app/actions/auth";
 
 /* shortLabel, if given, is used in the phone tab bar where space is tight. */
 export type NavItem = { href: string; label: string; shortLabel?: string; icon: keyof typeof Icons };
@@ -37,6 +38,11 @@ export function AppShell({ nav, user, area, children }: Props) {
           <span title={`${user.name} · ${user.detail}`}>
             <Avatar name={user.name} />
           </span>
+          <form action={signOut}>
+            <button type="submit" className="text-sm font-medium text-muted hover:text-ink">
+              Sign out
+            </button>
+          </form>
         </div>
       </header>
 
@@ -75,6 +81,11 @@ export function AppShell({ nav, user, area, children }: Props) {
           <div className="min-w-0 leading-tight">
             <p className="truncate font-medium">{user.name}</p>
             <p className="truncate text-sm text-muted">{user.detail}</p>
+            <form action={signOut} className="mt-1.5">
+              <button type="submit" className="text-sm font-medium text-teal-deep hover:text-teal">
+                Sign out
+              </button>
+            </form>
           </div>
         </div>
       </aside>

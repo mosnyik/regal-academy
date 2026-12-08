@@ -1,31 +1,41 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { Button, Chip, PageHeader } from "@/components/ui";
-import type { TeamMember } from "@/lib/mock";
 import { roleLabels, type StaffRole } from "@/lib/roles";
+import { cancelInvite, changeRole as saveRole, inviteMember, removeMember, type TeamResult } from "./actions";
 
-type Row = TeamMember & { invited?: boolean };
+/* A staff member, or a pending invitation (invited: true; id is the invite's). */
+export type Row = { id: string; name: string; email: string; role: StaffRole; lastActive: string; invited?: boolean };
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /* The owner can give these roles. There is one owner. */
 const assignable: StaffRole[] = ["instructor", "admin"];
 
-/* Everything here changes local state only.
-   TODO(data layer): each action becomes a server action, checked for the
-   owner role, that writes users and audit_log and sends the email. A changed
-   role or a removal takes effect at the member's next request. */
-export function TeamAdmin({ initialMembers, me }: { initialMembers: TeamMember[]; me: string }) {
-  const [members, setMembers] = useState<Row[]>(initialMembers);
+/* Each change is a server action (./actions.ts); the page reloads its data
+   after one, so the list shows what's saved. */
+export function TeamAdmin({ members, me }: { members: Row[]; me: string }) {
   const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
   const [removing, setRemoving] = useState<Row | null>(null);
   const [inviteError, setInviteError] = useState("");
+  const [pending, startTransition] = useTransition();
   const inviteRef = useRef<HTMLDialogElement>(null);
   const removeRef = useRef<HTMLDialogElement>(null);
 
+  function show(result: TeamResult) {
+    if (result.ok) {
+      setNotice(result.notice);
+      setError("");
+    } else {
+      setError(result.error);
+    }
+    return result.ok;
+  }
+
   function changeRole(m: Row, role: StaffRole) {
-    setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, role } : x)));
-    setNotice(`${m.name} is now ${role === "admin" ? "an Admin" : "an Instructor"}.`);
+    startTransition(async () => {
+      show(await saveRole(m.id, role));
+    });
   }
 
   function askRemove(m: Row) {
@@ -35,33 +45,24 @@ export function TeamAdmin({ initialMembers, me }: { initialMembers: TeamMember[]
 
   function remove() {
     if (!removing) return;
-    setMembers((list) => list.filter((x) => x.id !== removing.id));
-    setNotice(
-      removing.invited
-        ? `Invitation to ${removing.email} cancelled.`
-        : `${removing.name} no longer has staff access and has been signed out.`,
-    );
-    removeRef.current?.close();
+    const target = removing;
+    startTransition(async () => {
+      if (show(await (target.invited ? cancelInvite(target.id) : removeMember(target.id)))) removeRef.current?.close();
+    });
   }
 
   function invite(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const name = String(form.get("name")).trim();
-    const email = String(form.get("email")).trim().toLowerCase();
-    const role = String(form.get("role")) as StaffRole;
-    if (!name) return setInviteError("Enter their name.");
-    if (!EMAIL.test(email)) return setInviteError("Enter a valid email address.");
-    if (members.some((m) => m.email === email)) return setInviteError("That email is already on the team.");
-    if (!assignable.includes(role)) return setInviteError("Choose a role.");
-    setMembers((list) => [
-      ...list,
-      { id: `invite-${Date.now()}`, name, email, role, lastActive: "Invite sent", invited: true },
-    ]);
-    setNotice(`Invitation sent to ${email}. The link works for 7 days.`);
-    setInviteError("");
-    e.currentTarget.reset();
-    inviteRef.current?.close();
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
+    startTransition(async () => {
+      const result = await inviteMember(form);
+      if (!result.ok) return setInviteError(result.error);
+      show(result);
+      setInviteError("");
+      formEl.reset();
+      inviteRef.current?.close();
+    });
   }
 
   return (
@@ -72,9 +73,14 @@ export function TeamAdmin({ initialMembers, me }: { initialMembers: TeamMember[]
         aside={<Button onClick={() => inviteRef.current?.showModal()}>Invite member</Button>}
       />
 
-      <p role="status" className="mt-6 text-teal-deep empty:hidden">
+      <p role="status" className="mt-6 break-words text-teal-deep empty:hidden">
         {notice}
       </p>
+      {error && (
+        <p role="alert" className="mt-6 text-danger">
+          {error}
+        </p>
+      )}
 
       {/* md and up: a table */}
       <table className="mt-10 hidden w-full border-separate border-spacing-0 text-left md:table">
@@ -208,7 +214,9 @@ export function TeamAdmin({ initialMembers, me }: { initialMembers: TeamMember[]
             <Button type="button" variant="outline" onClick={() => inviteRef.current?.close()}>
               Cancel
             </Button>
-            <Button type="submit">Send invitation</Button>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Sending…" : "Send invitation"}
+            </Button>
           </div>
         </form>
       </dialog>
@@ -248,7 +256,7 @@ const input =
 
 /* The owner's own row, and the owner role, can't be changed here. */
 function RoleControl({ member: m, me, onChange }: { member: Row; me: string; onChange: (m: Row, r: StaffRole) => void }) {
-  if (m.role === "owner" || m.email === me) return <span>{roleLabels[m.role]}</span>;
+  if (m.role === "owner" || m.email === me || m.invited) return <span>{roleLabels[m.role]}</span>;
   return (
     <>
       <label htmlFor={`role-${m.id}`} className="sr-only">

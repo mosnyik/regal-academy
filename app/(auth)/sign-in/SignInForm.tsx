@@ -68,7 +68,7 @@ export function SignInForm() {
             {state.step === "password" ? (
               <div className="mt-6">
                 <label htmlFor="password" className={label}>
-                  {state.staff ? "Password" : "Cohort password"}
+                  Password
                 </label>
                 <input
                   id="password"
@@ -81,7 +81,7 @@ export function SignInForm() {
                   {...errorProps}
                 />
                 {!state.staff && (
-                  <p className="mt-3 text-sm text-muted">The password your cohort was sent by email.</p>
+                  <p className="mt-3 text-sm text-muted">The password in your welcome email from the academy.</p>
                 )}
               </div>
             ) : (

@@ -1,0 +1,111 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ClassVideo } from "@/app/(classroom)/ClassVideo";
+import { PageHeader } from "@/components/ui";
+import { requireStudent } from "@/lib/auth";
+import { cohortSessions, shortDate } from "@/lib/data/classes";
+import { classChat } from "@/lib/data/live";
+import { muxConfigured, playbackTokens } from "@/lib/mux";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Recording" };
+
+/* One class's recording, once the cohort's recordings are released. It
+   plays from Mux with signed tokens and DRM, under the watermark. The
+   questions asked in class sit beside it (the architecture doc). */
+export default async function RecordingPage(props: PageProps<"/recordings/[id]">) {
+  const { id } = await props.params;
+  const me = await requireStudent();
+  const tz = me.cohort.timeZone;
+  const session = (await cohortSessions(me.cohort.id)).find((s) => s.id === id);
+  if (!session) notFound();
+
+  const supabase = await createClient();
+  // Row Level Security returns nothing until the cohort's recordings are released.
+  const { data: parts } = await supabase
+    .from("recordings")
+    .select("id, playback_id, duration_seconds")
+    .eq("session_id", session.id)
+    .eq("status", "ready")
+    .not("playback_id", "is", null)
+    .order("started_at");
+
+  const header = (
+    <PageHeader
+      eyebrow={`${session.week ? `Week ${session.week} · ` : ""}${shortDate(session.startsAt, tz)}`}
+      title={session.title}
+      aside={
+        <Link href="/recordings" className="font-medium text-teal-deep hover:text-teal">
+          All recordings
+        </Link>
+      }
+    />
+  );
+
+  if (!parts?.length || !muxConfigured()) {
+    return (
+      <>
+        {header}
+        <p className="mt-10 text-lg text-muted">This recording isn&apos;t available yet.</p>
+      </>
+    );
+  }
+
+  const [videos, chat] = await Promise.all([
+    Promise.all(
+      parts.map(async (p) => ({
+        id: p.id,
+        minutes: p.duration_seconds ? Math.round(p.duration_seconds / 60) : null,
+        playback: { playbackId: p.playback_id as string, tokens: await playbackTokens(p.playback_id as string, "4h") },
+      })),
+    ),
+    classChat({ sessionId: session.id, viewerId: me.id, instructorIds: session.instructorId ? [session.instructorId] : [], timeZone: tz }),
+  ]);
+  const questions = chat.filter((m) => m.question);
+
+  return (
+    <>
+      {header}
+      <div className="mt-10 grid gap-10 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-8">
+          {videos.map((v, i) => (
+            <section key={v.id} aria-label={videos.length > 1 ? `Part ${i + 1}` : "Recording"}>
+              {videos.length > 1 && (
+                <p className="mb-3 text-sm text-muted">
+                  Part {i + 1}
+                  {v.minutes ? ` · ${v.minutes} minutes` : ""}
+                </p>
+              )}
+              <div className="aspect-video overflow-hidden rounded-xl">
+                <ClassVideo playback={v.playback} live={false} title={session.title} viewerId={me.id} />
+              </div>
+            </section>
+          ))}
+          <p className="text-sm text-muted">For you only. Please don&apos;t share or record this video.</p>
+        </div>
+
+        <section aria-labelledby="questions-title">
+          <h2 id="questions-title" className="text-2xl">
+            Questions from class
+          </h2>
+          {questions.length === 0 ? (
+            <p className="mt-4 text-muted">No questions were asked in this class.</p>
+          ) : (
+            <ul className="mt-5 space-y-5">
+              {questions.map((q) => (
+                <li key={q.id} className="border-b border-line pb-5">
+                  <p className="leading-relaxed">{q.body}</p>
+                  <p className="mt-1.5 text-sm text-muted">
+                    {q.author} · {q.time}
+                    {q.answered && <span className="text-teal-deep"> · Answered</span>}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}

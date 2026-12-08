@@ -2,43 +2,114 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Icons } from "@/components/Icons";
 import { ArrowLink, ButtonLink, Card, Chip, FeaturePanel, PageHeader, SectionHeader } from "@/components/ui";
-import { modules, nextClass, quickCards, student, upcoming, type ModuleStatus } from "@/lib/mock";
+import { requireStudent } from "@/lib/auth";
+import {
+  cohortSessions,
+  format,
+  isOver,
+  joinableSession,
+  nextSession,
+  sameDay,
+  shortDate,
+  timeRange,
+  until,
+} from "@/lib/data/classes";
+import { courseModules, labExercises, type ModuleStatus } from "@/lib/data/student";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const me = await requireStudent();
+  const tz = me.cohort.timeZone;
+  const now = new Date();
+  const [sessions, exercises] = await Promise.all([cohortSessions(me.cohort.id), labExercises(me.id, me.cohort.id)]);
+  const modules = await courseModules(me.cohort.id, sessions, now);
+
+  const next = nextSession(sessions, now);
+  const canJoin = Boolean(joinableSession(sessions, now));
+  const week = next?.week ?? sessions.at(-1)?.week ?? 0;
+  const hour = Number(format(now, tz, { hour: "numeric", hourCycle: "h23" }));
+  const greeting = hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+  const firstName = me.name.split(/\s+/)[0];
+  const upcoming = sessions.filter((s) => !isOver(s, now)).slice(0, 3);
+
+  const lab = exercises.find((e) => e.status === "in-progress");
+  const lastClass = sessions.at(-1);
+  const opensOn = lastClass ? format(lastClass.endsAt, tz, { day: "numeric", month: "long" }) : null;
+  const weekday = sessions[0] ? format(sessions[0].startsAt, tz, { weekday: "long" }) : null;
+  const quickCards = [
+    {
+      label: "Lab",
+      title: lab ? lab.title : "Regal Lab",
+      body: lab ? `You're on step ${lab.step} of ${lab.steps.length || 1}.` : "Your next exercise opens with its class.",
+      action: lab ? "Continue" : "Open",
+      href: "/lab",
+    },
+    {
+      label: "Calendar",
+      title: "Classes in your calendar",
+      body: weekday
+        ? `${sessions.length} classes, ${weekday}s at ${format(sessions[0].startsAt, tz, { hour: "numeric", minute: "2-digit", hour12: true }).replace(":00", "")}.`
+        : "Classes appear here once they're scheduled.",
+      action: "Manage",
+      href: "/timetable",
+    },
+    {
+      label: "Recordings",
+      title: me.cohort.recordingsReleasedAt ? "Ready to watch" : "After graduation",
+      body: me.cohort.recordingsReleasedAt
+        ? `All ${sessions.length} classes are open.`
+        : `All ${sessions.length} classes open${opensOn ? ` after ${opensOn}` : " after the course"}.`,
+      action: "View",
+      href: "/recordings",
+    },
+  ];
+
   return (
     <>
       <PageHeader
-        eyebrow={`${student.cohort} · Week ${student.week} of ${student.totalWeeks}`}
-        title={`Evening, ${student.firstName}`}
-        aside={<p className="text-muted">{student.today}</p>}
+        eyebrow={`${me.cohort.name}${week ? ` · Week ${week} of ${sessions.length}` : ""}`}
+        title={`${greeting}, ${firstName}`}
+        aside={<p className="text-muted">{format(now, tz, { weekday: "long", day: "numeric", month: "long" })}</p>}
       />
 
       {/* Next live class */}
-      <FeaturePanel className="mt-12 flex flex-col gap-8 px-8 py-10 md:px-12 xl:flex-row xl:items-center xl:justify-between">
-        <div>
-          <p className="flex items-center gap-2.5 font-medium text-teal-deep">
-            <span className="size-2 rounded-full bg-mint" aria-hidden="true" />
-            Next live class
-          </p>
-          <h2 className="mt-4 text-2xl md:text-[2rem]">{nextClass.title}</h2>
-          <p className="mt-4 text-muted">
-            {nextClass.when} · with {nextClass.instructor}
-          </p>
-        </div>
-        <div className="shrink-0">
-          <p className="font-display text-2xl">Starts in {nextClass.startsIn}</p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <ButtonLink href="/live" arrow>
-              Join class
-            </ButtonLink>
-            <ButtonLink href="/timetable" variant="outline" className="bg-white">
-              Add to calendar
-            </ButtonLink>
+      {next ? (
+        <FeaturePanel className="mt-12 flex flex-col gap-8 px-8 py-10 md:px-12 xl:flex-row xl:items-center xl:justify-between">
+          <div>
+            <p className="flex items-center gap-2.5 font-medium text-teal-deep">
+              <span className="size-2 rounded-full bg-mint" aria-hidden="true" />
+              {next.status === "live" ? "Live now" : "Next live class"}
+            </p>
+            <h2 className="mt-4 text-2xl md:text-[2rem]">{next.title}</h2>
+            <p className="mt-4 text-muted">
+              {sameDay(next.startsAt, now, tz) ? "Today" : shortDate(next.startsAt, tz)},{" "}
+              {timeRange(next.startsAt, next.endsAt, tz)}
+              {next.instructor && ` · with ${next.instructor}`}
+            </p>
           </div>
-        </div>
-      </FeaturePanel>
+          <div className="shrink-0">
+            <p className="font-display text-2xl">
+              {next.status === "live" || next.startsAt <= now ? "Started" : `Starts in ${until(now, next.startsAt)}`}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              {canJoin && (
+                <ButtonLink href="/live" arrow>
+                  Join class
+                </ButtonLink>
+              )}
+              <ButtonLink href="/timetable" variant="outline" className="bg-white">
+                Add to calendar
+              </ButtonLink>
+            </div>
+          </div>
+        </FeaturePanel>
+      ) : (
+        <FeaturePanel className="mt-12 px-8 py-10 md:px-12">
+          <h2 className="text-2xl md:text-[2rem]">No more live classes</h2>
+          <p className="mt-4 text-muted">Your course&apos;s classes are over. Recordings are on the Recordings page.</p>
+        </FeaturePanel>
+      )}
 
       {/* Quick links */}
       <div className="mt-8 grid gap-5 md:grid-cols-3">
@@ -65,20 +136,25 @@ export default function DashboardPage() {
               </Link>
             }
           />
+          {upcoming.length === 0 && <p className="mt-5 text-muted">No classes left.</p>}
           <ul>
             {upcoming.map((item) => (
-              <li key={`${item.week}`} className="flex items-center gap-6 border-b border-line py-5 sm:gap-10">
+              <li key={item.id} className="flex items-center gap-6 border-b border-line py-5 sm:gap-10">
                 <div className="w-10 shrink-0 leading-none">
-                  <p className="text-sm text-muted">{item.day}</p>
-                  <p className="mt-1.5 font-display text-[1.75rem]">{item.date}</p>
+                  <p className="text-sm text-muted">{format(item.startsAt, tz, { weekday: "short" })}</p>
+                  <p className="mt-1.5 font-display text-[1.75rem]">{format(item.startsAt, tz, { day: "numeric" })}</p>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{item.title}</p>
                   <p className="mt-1 text-sm text-muted">
-                    {item.time} · Week {item.week}
+                    {timeRange(item.startsAt, item.endsAt, tz)} · Week {item.week}
                   </p>
                 </div>
-                {item.tag && <Chip>{item.tag}</Chip>}
+                {item.status === "live" ? (
+                  <Chip>Live</Chip>
+                ) : (
+                  sameDay(item.startsAt, now, tz) && <Chip>{hour >= 17 ? "Tonight" : "Today"}</Chip>
+                )}
               </li>
             ))}
           </ul>

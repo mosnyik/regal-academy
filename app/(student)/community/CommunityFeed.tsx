@@ -1,41 +1,62 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { Icons } from "@/components/Icons";
 import { Avatar, Card, buttonClass } from "@/components/ui";
-import { postCategories, type Post, type PostCategory } from "@/lib/mock";
+import { createPost, setLike } from "./actions";
+import { postCategories, type Post, type PostCategory } from "./types";
 
 type Filter = "All" | PostCategory;
 
 type Props = { initialPosts: Post[]; viewerName: string; aside: ReactNode };
 
-/* Category filters, composer and the post list. Posts and likes are kept in
-   the page only (mock) until the data layer is in place. */
+/* Category filters, composer and the post list. New posts and likes show at
+   once and are saved in the background; a failed save is undone. */
 export function CommunityFeed({ initialPosts, viewerName, aside }: Props) {
   const [posts, setPosts] = useState(initialPosts);
-  const [liked, setLiked] = useState<Set<string>>(new Set());
+  const [liked, setLiked] = useState<Set<string>>(() => new Set(initialPosts.filter((p) => p.likedByMe).map((p) => p.id)));
   const [filter, setFilter] = useState<Filter>("All");
+  const [error, setError] = useState("");
+  const [, startTransition] = useTransition();
 
   // Pinned posts first, then newest first (the list is kept newest first).
   const shown = posts
     .filter((p) => filter === "All" || p.category === filter)
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
 
+  function flip(set: Set<string>, id: string) {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  }
+
   function toggleLike(id: string) {
-    setLiked((set) => {
-      const next = new Set(set);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+    const nowLiked = !liked.has(id);
+    setLiked((set) => flip(set, id));
+    startTransition(async () => {
+      const { ok } = await setLike(id, nowLiked);
+      if (!ok) setLiked((set) => flip(set, id));
     });
   }
 
   function addPost(body: string, category: PostCategory) {
+    const tempId = `local-${Date.now()}`;
     setPosts((list) => [
-      { id: `local-${Date.now()}`, author: viewerName, category, when: "Just now", body, likes: 0, replies: 0 },
+      { id: tempId, author: viewerName, category, when: "Just now", body, likes: 0, likedByMe: false, replies: 0, pinned: false },
       ...list,
     ]);
     if (filter !== "All" && filter !== category) setFilter("All");
+    setError("");
+    startTransition(async () => {
+      const result = await createPost(body, category);
+      if ("error" in result) {
+        setPosts((list) => list.filter((p) => p.id !== tempId));
+        setError(result.error);
+      } else {
+        setPosts((list) => list.map((p) => (p.id === tempId ? { ...p, id: result.id } : p)));
+      }
+    });
   }
 
   return (
@@ -68,6 +89,12 @@ export function CommunityFeed({ initialPosts, viewerName, aside }: Props) {
             defaultCategory={filter === "All" ? "Questions" : filter}
             onPost={addPost}
           />
+
+          {error && (
+            <p role="alert" className="text-danger">
+              {error}
+            </p>
+          )}
 
           {shown.length === 0 && (
             <p className="rounded-xl bg-surface px-7 py-6 text-muted">No posts in {filter} yet. Start one above.</p>
@@ -166,13 +193,13 @@ function Composer({
 /* ---------------------------------------------------------------- Post */
 
 function PostCard({ post, liked, onLike }: { post: Post; liked: boolean; onLike: () => void }) {
-  const likes = post.likes + (liked ? 1 : 0);
+  const likes = post.likes - (post.likedByMe ? 1 : 0) + (liked ? 1 : 0);
 
   return (
     <Card className="px-5 py-6 sm:px-9 sm:py-8">
       <article>
         <header className="flex items-start gap-3 sm:gap-4">
-          <Avatar name={post.author} tone={post.avatarTone ?? "ink"} />
+          <Avatar name={post.author} tone={post.role ? "teal" : "ink"} />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="font-medium">
               {post.author}

@@ -1,21 +1,29 @@
 "use client";
 
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type RefObject } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useMemo, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { Icons } from "@/components/Icons";
 import { Button, Card, Chip, Eyebrow } from "@/components/ui";
-import type { CohortStudent, studentLimits as Limits } from "@/lib/mock";
+import { addStudents, resendLogins, restoreStudent, revokeStudent, signOutDevice } from "./actions";
+import type { ActionResult, CohortStudent, Limits } from "./types";
 
-type Props = { cohorts: string[]; initialStudents: CohortStudent[]; limits: typeof Limits };
+type Props = {
+  cohorts: { id: string; name: string }[];
+  cohortId: string;
+  students: CohortStudent[];
+  limits: Limits;
+};
 
 const PAGE = 10;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/* Everything here changes local state only.
-   TODO(data layer): each action becomes a server action that writes the
-   enrollments, devices and audit_log tables, and sends the emails. */
-export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
-  const [cohort, setCohort] = useState(cohorts[0]);
-  const [students, setStudents] = useState(initialStudents);
+/* Each action is a server action (./actions.ts); the page reloads its data
+   after one, so the list always shows what's saved. */
+export function StudentsAdmin({ cohorts, cohortId, students, limits }: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [, startTransition] = useTransition();
+  const cohort = cohorts.find((c) => c.id === cohortId)?.name ?? "";
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [notice, setNotice] = useState("");
@@ -28,7 +36,7 @@ export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
   const enrolled = students.filter((s) => s.status !== "revoked").length;
   const invited = students.filter((s) => s.status === "invited");
   const started = students.filter((s) => s.status !== "invited");
-  const attendance = started.length
+  const attendance = started.length && limits.classesHeld
     ? Math.round((started.reduce((sum, s) => sum + s.attended, 0) / (started.length * limits.classesHeld)) * 100)
     : 0;
 
@@ -37,26 +45,21 @@ export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
     return q ? students.filter((s) => s.name.toLowerCase().includes(q) || s.email.includes(q)) : students;
   }, [students, query]);
   const shown = showAll || query ? matches : matches.slice(0, PAGE);
-  const managing = students.find((s) => s.id === managingId) ?? null;
+  const managing = students.find((s) => s.key === managingId) ?? null;
+  const [error, setError] = useState("");
 
-  function update(id: string, change: (s: CohortStudent) => CohortStudent) {
-    setStudents((list) => list.map((s) => (s.id === id ? change(s) : s)));
-  }
-
-  function addStudents(people: { name: string; email: string }[]) {
-    const stamp = Date.now();
-    setStudents((list) => [
-      ...people.map((p, i) => ({
-        id: `new-${stamp}-${i}`,
-        name: p.name,
-        email: p.email,
-        status: "invited" as const,
-        attended: 0,
-        devices: [],
-        captureAlerts: [],
-      })),
-      ...list,
-    ]);
+  /* Runs a server action and shows its result. */
+  function run(action: () => Promise<ActionResult>, after?: () => void) {
+    startTransition(async () => {
+      const result = await action();
+      if (result.ok) {
+        setNotice(result.notice);
+        setError("");
+        after?.();
+      } else {
+        setError(result.error);
+      }
+    });
   }
 
   function openManage(id: string) {
@@ -74,15 +77,16 @@ export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
             <label className="sr-only" htmlFor="cohort-select">
               Cohort
             </label>
-            {/* TODO(data layer): load the chosen cohort's students. */}
             <select
               id="cohort-select"
-              value={cohort}
-              onChange={(e) => setCohort(e.target.value)}
+              value={cohortId}
+              onChange={(e) => router.push(`${pathname}?cohort=${e.target.value}`)}
               className="h-11 rounded-full border border-line-strong bg-white pr-10 pl-5 focus:border-teal focus:outline-none"
             >
               {cohorts.map((c) => (
-                <option key={c}>{c}</option>
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
               ))}
             </select>
           </div>
@@ -95,9 +99,14 @@ export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
         </div>
       </header>
 
-      <p role="status" className="mt-6 text-teal-deep empty:hidden">
+      <p role="status" className="mt-6 break-words text-teal-deep empty:hidden">
         {notice}
       </p>
+      {error && (
+        <p role="alert" className="mt-6 text-danger">
+          {error}
+        </p>
+      )}
 
       <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4 md:mt-10 md:gap-6">
         <StatCard label="Enrolled" value={String(enrolled)} />
@@ -111,7 +120,12 @@ export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
               <button
                 type="button"
                 onClick={() =>
-                  setNotice(`Invites sent again to ${invited.length} ${invited.length === 1 ? "student" : "students"}.`)
+                  run(() =>
+                    resendLogins(
+                      cohortId,
+                      invited.map((s) => s.applicationId).filter((id): id is string => Boolean(id)),
+                    ),
+                  )
                 }
                 className="text-sm font-medium text-teal-deep hover:text-teal sm:inline-flex sm:h-10 sm:items-center sm:rounded-full sm:border sm:border-line-strong sm:px-5 sm:text-[0.95rem] sm:font-normal sm:text-ink sm:transition-colors sm:hover:bg-surface sm:hover:text-ink"
               >
@@ -163,7 +177,7 @@ export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
             const revoked = s.status === "revoked";
             const td = "border-b border-line py-5 pr-4 align-middle " + (revoked ? "text-muted" : "");
             return (
-              <tr key={s.id}>
+              <tr key={s.key}>
                 <td className={td}>
                   <span className={"block font-medium " + (revoked ? "text-muted" : "")}>{s.name}</span>
                   <span className="mt-0.5 block text-[0.95rem] text-muted">{s.email}</span>
@@ -189,7 +203,7 @@ export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
       {/* Phones: a list */}
       <ul className="mt-6 divide-y divide-line border-y border-line md:hidden">
         {shown.map((s) => (
-          <li key={s.id} className="flex items-start gap-4 py-5">
+          <li key={s.key} className="flex items-start gap-4 py-5">
             <div className="min-w-0 flex-1">
               <p className={"font-medium " + (s.status === "revoked" ? "text-muted" : "")}>{s.name}</p>
               <p className="mt-0.5 truncate text-sm text-muted">{s.email}</p>
@@ -224,43 +238,37 @@ export function StudentsAdmin({ cohorts, initialStudents, limits }: Props) {
       <AddStudentDialog
         dialogRef={addRef}
         existing={students}
-        onAdd={(p) => {
-          addStudents([p]);
-          setNotice(`Invite sent to ${p.name} at ${p.email}.`);
-        }}
+        onAdd={(p) => run(() => addStudents(cohortId, [p]))}
       />
-      <ImportDialog
-        dialogRef={importRef}
-        existing={students}
-        onImport={(people) => {
-          addStudents(people);
-          setNotice(`Invites sent to ${people.length} ${people.length === 1 ? "student" : "students"}.`);
-        }}
-      />
+      <ImportDialog dialogRef={importRef} existing={students} onImport={(people) => run(() => addStudents(cohortId, people))} />
       <ManageDialog
         dialogRef={manageRef}
         student={managing}
         limits={limits}
         onSignOutDevice={(deviceId) => {
-          if (!managing) return;
-          update(managing.id, (s) => ({ ...s, devices: s.devices.filter((d) => d.id !== deviceId) }));
+          if (!managing?.userId) return;
+          const userId = managing.userId;
+          run(() => signOutDevice(userId, deviceId));
         }}
-        onResendInvite={() => managing && setNotice(`Invite sent again to ${managing.email}.`)}
+        onResendInvite={() => {
+          if (!managing?.applicationId) return;
+          const id = managing.applicationId;
+          run(() => resendLogins(cohortId, [id]));
+        }}
         onRevoke={() => {
-          if (!managing) return;
-          update(managing.id, (s) => ({ ...s, status: "revoked", devices: [] }));
-          setNotice(`${managing.name} no longer has access and has been signed out of every device.`);
-          manageRef.current?.close();
+          if (!managing?.userId) return;
+          const userId = managing.userId;
+          run(() => revokeStudent(cohortId, userId), () => manageRef.current?.close());
         }}
       />
     </>
   );
 
-  function restore(id: string) {
-    const s = students.find((x) => x.id === id);
-    if (!s) return;
-    update(id, (x) => ({ ...x, status: x.attended > 0 ? "active" : "invited" }));
-    setNotice(`${s.name} can sign in again with the cohort password.`);
+  function restore(key: string) {
+    const s = students.find((x) => x.key === key);
+    if (!s?.userId) return;
+    const userId = s.userId;
+    run(() => restoreStudent(cohortId, userId));
   }
 }
 
@@ -323,11 +331,11 @@ function RowAction({
 }) {
   const cls = "shrink-0 font-medium text-teal-deep hover:text-teal";
   return s.status === "revoked" ? (
-    <button type="button" onClick={() => onRestore(s.id)} className={cls} aria-label={`Restore ${s.name}`}>
+    <button type="button" onClick={() => onRestore(s.key)} className={cls} aria-label={`Restore ${s.name}`}>
       Restore
     </button>
   ) : (
-    <button type="button" onClick={() => onManage(s.id)} className={cls} aria-label={`Manage ${s.name}`}>
+    <button type="button" onClick={() => onManage(s.key)} className={cls} aria-label={`Manage ${s.name}`}>
       Manage
     </button>
   );
@@ -370,7 +378,7 @@ function AddStudentDialog({
       <h2 id="add-title" className="text-2xl">
         Add a student
       </h2>
-      <p className="mt-2 text-muted">We email them an invite with the cohort password.</p>
+      <p className="mt-2 text-muted">We email them a login for the academy. They choose their own password when they first sign in.</p>
       <form onSubmit={submit} noValidate className="mt-7 space-y-5">
         <div>
           <label htmlFor="add-name" className="mb-2 block font-medium">
@@ -473,8 +481,8 @@ function ImportDialog({
       </h2>
       <p className="mt-2 leading-relaxed text-muted">
         A CSV file with an <span className="font-medium text-ink">email</span> column, and a{" "}
-        <span className="font-medium text-ink">name</span> column if you have one. Each student gets an invite with the
-        cohort password.
+        <span className="font-medium text-ink">name</span> column if you have one. Each student gets their own login by
+        email.
       </p>
 
       <label className="mt-7 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 py-8 text-center transition-colors hover:bg-surface has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-teal">
@@ -545,7 +553,7 @@ function ManageDialog({
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
   student: CohortStudent | null;
-  limits: typeof Limits;
+  limits: Limits;
   onSignOutDevice: (deviceId: string) => void;
   onResendInvite: () => void;
   onRevoke: () => void;
@@ -633,8 +641,7 @@ function ManageDialog({
               <div role="alert">
                 <p className="font-medium">Revoke {s.name.split(" ")[0]}&apos;s access?</p>
                 <p className="mt-1.5 leading-relaxed text-muted">
-                  They&apos;re signed out of every device now and can&apos;t sign in with the cohort password until you
-                  restore them.
+                  They&apos;re signed out of every device now and can&apos;t sign in until you restore them.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
                   <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
@@ -647,16 +654,18 @@ function ManageDialog({
               </div>
             ) : (
               <div className="flex flex-wrap justify-between gap-3">
-                {s.status === "invited" ? (
+                {s.status === "invited" && s.applicationId ? (
                   <Button type="button" variant="outline" onClick={onResendInvite}>
-                    Resend invite
+                    Send a new login
                   </Button>
                 ) : (
                   <span />
                 )}
-                <Button type="button" variant="danger" onClick={() => setConfirming(true)}>
-                  Revoke access
-                </Button>
+                {s.userId && (
+                  <Button type="button" variant="danger" onClick={() => setConfirming(true)}>
+                    Revoke access
+                  </Button>
+                )}
               </div>
             )}
           </div>

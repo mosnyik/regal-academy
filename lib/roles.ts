@@ -2,8 +2,8 @@
    architecture doc: "Role decides every permission"). The single source for
    the staff nav and the table on the Team and roles page.
 
-   TODO(auth): the server checks these too, in every action and route,
-   since hiding a link is not a permission check. */
+   The server checks them too (requireStaff in lib/auth.ts, in every page
+   and action), since hiding a link is not a permission check. */
 
 export type StaffRole = "instructor" | "admin" | "owner";
 

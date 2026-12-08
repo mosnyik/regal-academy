@@ -1,16 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useFullscreen } from "./useFullscreen";
-import { LiveTimer, SlideContent, TabButton } from "../shared";
+import { LiveTimer, TabButton } from "../shared";
+import { classPlayback, reportCapture } from "../actions";
+import { ClassVideo } from "../ClassVideo";
+import type { ChatMessage, LiveSession, Playback, ReactionKind } from "../types";
+import { useClassFeed } from "../useClassFeed";
 import { Icons } from "@/components/Icons";
 import { ButtonLink, Logo } from "@/components/ui";
-import type { ChatMessage, liveClass as LiveClassData } from "@/lib/mock";
+import { browserClient } from "@/lib/supabase/browser";
 
 type Props = {
-  liveClass: typeof LiveClassData;
+  session: LiveSession & { status: "scheduled" | "live"; startsAtLabel: string; instructorId: string | null };
   initialChat: ChatMessage[];
-  viewer: { name: string; email: string };
+  initialPlayback: Playback;
+  initialHandRaised: boolean;
+  viewer: { id: string; name: string };
 };
 
 const reactions = [
@@ -20,30 +27,86 @@ const reactions = [
   { kind: "clock", label: "Slow down" },
 ] as const;
 
-type ReactionKind = (typeof reactions)[number]["kind"];
 type FloatingReaction = { id: number; kind: ReactionKind; mine: boolean };
 
-export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
+/* The student's live class (design/03-live-class.png): the instructor's
+   broadcast from Mux, reactions, a raised hand, and the class chat. The
+   page renders what's saved; Supabase Realtime brings the rest, including
+   the moment the class goes live or ends. */
+export function LiveClassroom({ session, initialChat, initialPlayback, initialHandRaised, viewer }: Props) {
+  const router = useRouter();
+  const [status, setStatus] = useState(session.status);
+  const [playback, setPlayback] = useState(initialPlayback);
   const [reactionsOnSlide, setReactionsOnSlide] = useState<FloatingReaction[]>([]);
-  const [handRaised, setHandRaised] = useState(false);
+  const [handRaised, setHandRaised] = useState(initialHandRaised);
   const nextId = useRef(0);
   const stageRef = useRef<HTMLElement>(null);
   const fullscreen = useFullscreen(stageRef);
 
-  function showReaction(kind: ReactionKind, mine: boolean) {
+  const showReaction = useCallback((kind: ReactionKind, mine: boolean) => {
     const id = nextId.current++;
     setReactionsOnSlide((list) => [...list.slice(-4), { id, kind, mine }]);
     setTimeout(() => setReactionsOnSlide((list) => list.filter((r) => r.id !== id)), 4000);
+  }, []);
+
+  const feed = useClassFeed({
+    sessionId: session.id,
+    viewerId: viewer.id,
+    instructorIds: session.instructorId ? [session.instructorId] : [],
+    timeZone: session.timeZone,
+    initialChat,
+    onReaction: showReaction,
+  });
+
+  // The class going live, or ending, while the page is open.
+  useEffect(() => {
+    const supabase = browserClient();
+    const channel = supabase
+      .channel(`session-${session.id}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${session.id}` },
+        ({ new: row }) => {
+          const next = (row as { status: string }).status;
+          if (next === "ended" || next === "cancelled") router.push("/live/feedback");
+          else if (next === "live") setStatus("live");
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session.id, router]);
+
+  // A stream that appeared after the page loaded.
+  useEffect(() => {
+    if (status !== "live" || playback) return;
+    let cancelled = false;
+    classPlayback(session.id).then((p) => {
+      if (!cancelled) setPlayback(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [status, playback, session.id]);
+
+  const onCapture = useCallback(
+    (kind: "printscreen" | "hidden") => {
+      void reportCapture(session.id, kind);
+    },
+    [session.id],
+  );
+
+  function react(kind: ReactionKind) {
+    showReaction(kind, true);
+    void feed.react(kind);
   }
 
-  // Mock: the rest of the class reacts now and then.
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const pick = reactions[Math.floor(Math.random() * 2)];
-      showReaction(pick.kind, false);
-    }, 7000);
-    return () => clearInterval(timer);
-  }, []);
+  function toggleHand() {
+    const next = !handRaised;
+    setHandRaised(next);
+    void feed.setHand(viewer.id, next);
+  }
 
   /* Below lg the whole room fits one screen with no page scroll: a compact
      header, the slide as a 16:9 screen share that scales with its width
@@ -56,22 +119,25 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
       <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 lg:gap-8 lg:px-12 lg:py-5">
         <Logo className="hidden w-[166px] lg:block" />
         <div className="min-w-0 flex-1 lg:border-l lg:border-line lg:pl-8">
-          <h1 className="truncate text-base lg:text-2xl">{liveClass.title}</h1>
+          <h1 className="truncate text-base lg:text-2xl">{session.title}</h1>
           <p className="mt-0.5 truncate text-xs text-muted lg:mt-1 lg:text-base">
-            <span className="lg:hidden">
-              <LiveTimer startSeconds={liveClass.elapsedSeconds} compact /> ·{" "}
-            </span>
-            Week {liveClass.week} · {liveClass.instructor}
+            {status === "live" && (
+              <span className="lg:hidden">
+                <LiveTimer startSeconds={session.elapsedSeconds} compact /> ·{" "}
+              </span>
+            )}
+            {session.week ? `Week ${session.week} · ` : ""}
+            {session.instructor}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-6">
-          <span className="hidden lg:inline-flex">
-            <LiveTimer startSeconds={liveClass.elapsedSeconds} />
-          </span>
-          <p className="hidden items-center gap-2 text-muted lg:flex">
-            {Icons.users}
-            {liveClass.attendees} in class
-          </p>
+          {status === "live" ? (
+            <span className="hidden lg:inline-flex">
+              <LiveTimer startSeconds={session.elapsedSeconds} />
+            </span>
+          ) : (
+            <p className="hidden text-muted lg:block">Starts {session.startsAtLabel}</p>
+          )}
           <ButtonLink href="/live/feedback" variant="outline" className="h-9 px-4 text-sm lg:h-11 lg:px-6 lg:text-[0.95rem]">
             Leave
           </ButtonLink>
@@ -85,22 +151,27 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
         >
           {/* The instructor's shared slide */}
           <section
-            aria-label="Shared slide"
+            aria-label="Class video"
             className={
               "relative mx-auto flex aspect-video w-full flex-col overflow-hidden rounded-xl border border-line bg-white text-ink shadow-sm [container-type:inline-size] short:max-w-[calc((100dvh-8.5rem)*16/9)] lg:aspect-auto lg:max-w-none lg:min-h-0 lg:flex-1 lg:rounded-2xl " +
               // In full screen on a phone held sideways, keep the whole 16:9 slide on screen.
               (fullscreen.active ? "max-w-[calc((100dvh-6rem)*16/9)]" : "")
             }
           >
-            <SlideContent slide={liveClass.slide} />
-
-            {/* Watermark: marks any screenshot or screen recording with Regal's website. */}
-            <p
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[18deg] text-[3cqw] tracking-wide whitespace-nowrap text-ink/[0.07] select-none lg:text-2xl"
-            >
-              regalcyberacademy.com
-            </p>
+            {status === "live" && playback ? (
+              <ClassVideo playback={playback} live title={session.title} viewerId={viewer.id} onCapture={onCapture} />
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center gap-[1.5cqw] px-[6cqw] text-center lg:gap-3">
+                <p className="font-display text-[5cqw] lg:text-4xl">
+                  {status === "live" ? "Connecting to the class…" : `Class starts ${session.startsAtLabel}`}
+                </p>
+                <p className="text-[2.4cqw] text-muted lg:text-lg">
+                  {status === "live"
+                    ? "The video appears in a moment."
+                    : `The video appears here when ${session.instructor ?? "your instructor"} goes live. Say hello in the chat.`}
+                </p>
+              </div>
+            )}
 
             {/* Reactions from the class, rising on the slide */}
             <ul
@@ -120,12 +191,6 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
               ))}
             </ul>
 
-            {/* Instructor camera (placeholder until video is wired up) */}
-            <div className="absolute right-[3cqw] bottom-[3cqw] aspect-[4/3] w-[24cqw] rounded-[1.2cqw] bg-ink-2 lg:right-8 lg:bottom-8 lg:w-[min(30%,380px)] lg:rounded-lg">
-              <span className="absolute bottom-[1.5cqw] left-[1.5cqw] rounded bg-ink/80 px-[1.5cqw] py-[0.5cqw] text-[2.4cqw] text-white lg:bottom-3 lg:left-3 lg:px-2.5 lg:py-1 lg:text-sm">
-                {liveClass.instructor}
-              </span>
-            </div>
           </section>
 
           {/* Reaction bar */}
@@ -136,7 +201,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
                 type="button"
                 aria-label={r.label}
                 title={r.label}
-                onClick={() => showReaction(r.kind, true)}
+                onClick={() => react(r.kind)}
                 className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line-strong bg-white transition-colors hover:bg-teal-soft sm:size-14 short:size-11 lg:size-16"
               >
                 {Icons[r.kind]}
@@ -147,7 +212,7 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
               aria-pressed={handRaised}
               aria-label={handRaised ? "Lower hand" : "Raise hand"}
               title={handRaised ? "Lower hand" : "Raise hand"}
-              onClick={() => setHandRaised((v) => !v)}
+              onClick={toggleHand}
               className={
                 "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border transition-colors sm:h-14 short:h-11 lg:h-16 " +
                 (handRaised
@@ -174,7 +239,12 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
           </div>
         </main>
 
-        <ChatPanel initialChat={initialChat} viewerName={viewer.name} />
+        <ChatPanel
+          messages={feed.messages}
+          error={feed.error}
+          send={feed.send}
+          instructor={session.instructor ?? "your instructor"}
+        />
       </div>
     </div>
   );
@@ -184,11 +254,21 @@ export function LiveClassroom({ liveClass, initialChat, viewer }: Props) {
 
 type Tab = "chat" | "questions";
 
-function ChatPanel({ initialChat, viewerName }: { initialChat: ChatMessage[]; viewerName: string }) {
-  const [messages, setMessages] = useState(initialChat);
+function ChatPanel({
+  messages,
+  error,
+  send: save,
+  instructor,
+}: {
+  messages: ChatMessage[];
+  error: string;
+  send: (body: string, question: boolean) => Promise<boolean>;
+  instructor: string;
+}) {
   const [tab, setTab] = useState<Tab>("chat");
   const [draft, setDraft] = useState("");
   const [asQuestion, setAsQuestion] = useState(false);
+  const [sending, setSending] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
   const questions = messages.filter((m) => m.question);
@@ -200,25 +280,16 @@ function ChatPanel({ initialChat, viewerName }: { initialChat: ChatMessage[]; vi
     if (log) log.scrollTop = log.scrollHeight;
   }, [shown.length, tab]);
 
-  function send(e: FormEvent) {
+  async function send(e: FormEvent) {
     e.preventDefault();
     const body = draft.trim();
-    if (!body) return;
-    const [first, last = ""] = viewerName.split(/\s+/);
-    const now = new Date();
-    setMessages((list) => [
-      ...list,
-      {
-        id: `local-${now.getTime()}`,
-        author: `${first} ${last.charAt(0)}.`.trim(),
-        time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-        body,
-        role: "you",
-        question: asQuestion,
-      },
-    ]);
-    setDraft("");
-    setAsQuestion(false);
+    if (!body || sending) return;
+    setSending(true);
+    if (await save(body, asQuestion)) {
+      setDraft("");
+      setAsQuestion(false);
+    }
+    setSending(false);
   }
 
   return (
@@ -239,7 +310,7 @@ function ChatPanel({ initialChat, viewerName }: { initialChat: ChatMessage[]; vi
       </div>
 
       <div ref={logRef} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 md:space-y-7 md:px-7 md:py-8">
-        {shown.length === 0 && <p className="text-muted">No questions yet.</p>}
+        {shown.length === 0 && <p className="text-muted">{tab === "chat" ? "No messages yet." : "No questions yet."}</p>}
         {shown.map((m) => (
           <Message key={m.id} message={m} inQuestionsTab={tab === "questions"} />
         ))}
@@ -257,19 +328,24 @@ function ChatPanel({ initialChat, viewerName }: { initialChat: ChatMessage[]; vi
             id="chat-input"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={asQuestion ? "Ask Coach Debbie a question" : "Message the class"}
+            placeholder={asQuestion ? `Ask ${instructor} a question` : "Message the class"}
             autoComplete="off"
             className="h-12 min-w-0 flex-1 rounded-full border border-line-strong px-5 text-base placeholder:text-muted-2 focus:border-teal focus:outline-none md:h-14 md:px-6"
           />
           <button
             type="submit"
             aria-label="Send"
-            disabled={!draft.trim()}
+            disabled={!draft.trim() || sending}
             className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-ink text-white transition-colors hover:bg-ink-2 disabled:opacity-60 md:size-14"
           >
             {Icons.arrowRight}
           </button>
         </div>
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {error}
+          </p>
+        )}
         <label className="mt-2.5 inline-flex cursor-pointer items-center gap-2.5 text-sm text-muted md:mt-4 md:gap-3 md:text-base">
           <input
             type="checkbox"

@@ -1,20 +1,25 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { signInDirectory } from "@/lib/mock";
+import {
+  findAccount,
+  finishStaffSignIn,
+  recordFailure,
+  signInStudent,
+  startStaffSignIn,
+  tooManyFailures,
+} from "@/lib/sign-in";
 
-/* Sign-in, one step at a time, on one page (see the architecture doc, "Login
-   with a shared password"):
+/* Sign-in, one step at a time, on one page:
 
-     1. Email. Checked against our own list, whatever the domain.
-     2. Password. An enrolled student types the cohort password; staff type
+     1. Email. Checked against the academy's own list, whatever the domain:
+        staff, enrolled students, and students who paid on the marketing site.
+     2. Password. Students use the one emailed when they enrolled; staff use
         their own.
-     3. Staff only: a 6-digit code sent to their email.
+     3. Staff only: a 6-digit code emailed to them.
 
    Any email not on the list, or a revoked account, is refused at step 1.
-
-   Until auth and the data layer are in place, accounts come from mock data and
-   no session is created: a successful sign-in just goes to the dashboard. */
+   Too many wrong passwords or codes lock the email for 15 minutes. */
 
 export type SignInState =
   | { step: "email"; email?: string; error?: string }
@@ -22,10 +27,7 @@ export type SignInState =
   | { step: "code"; email: string; error?: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function findAccount(email: string) {
-  return signInDirectory.accounts.find((a) => a.email.toLowerCase() === email);
-}
+const LOCKED = "Too many attempts. Wait 15 minutes, then try again.";
 
 export async function signIn(prev: SignInState, form: FormData): Promise<SignInState> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
@@ -39,15 +41,15 @@ export async function signIn(prev: SignInState, form: FormData): Promise<SignInS
     return { step: "email", email, error: "Enter your email address, like you@example.com." };
   }
 
-  const account = findAccount(email);
-  if (!account) {
+  const account = await findAccount(email);
+  if (account.kind === "unknown") {
     return {
       step: "email",
       email,
       error: "We can't find that email. Use the one you enrolled or were invited with.",
     };
   }
-  if (!account.active) {
+  if (account.kind === "revoked") {
     return {
       step: "email",
       email,
@@ -55,46 +57,48 @@ export async function signIn(prev: SignInState, form: FormData): Promise<SignInS
     };
   }
 
-  const staff = account.role !== "student";
-
-  switch (prev.step) {
-    case "email":
-      return { step: "password", email, staff };
-
-    case "password": {
-      const password = String(form.get("password") ?? "");
-      // TODO(auth): compare against the stored hash in constant time, count
-      // failures, and for students enforce the two-device limit.
-      const expected = staff ? account.password : signInDirectory.cohortPassword;
-      if (!password || password !== expected) {
-        return {
-          step: "password",
-          email,
-          staff,
-          error: staff
-            ? "That password isn't right. Try again."
-            : "That isn't your cohort's password. Check the latest email from the academy.",
-        };
-      }
-      if (staff) {
-        // TODO(auth): store a short-lived challenge tied to this browser and
-        // email the code. The code step must check that challenge, not just
-        // trust the email in the form.
-        return { step: "code", email };
-      }
-      break;
-    }
-
-    case "code": {
-      const code = String(form.get("code") ?? "").replace(/\s/g, "");
-      if (!/^\d{6}$/.test(code) || code !== signInDirectory.staffCode) {
-        return { step: "code", email, error: "That code isn't right. Check the latest email we sent you." };
-      }
-      break;
-    }
+  const staff = account.kind === "staff";
+  if (prev.step === "email") return { step: "password", email, staff };
+  if (await tooManyFailures(email)) {
+    return prev.step === "code" ? { step: "code", email, error: LOCKED } : { step: "password", email, staff, error: LOCKED };
   }
 
-  // TODO(auth): create the session cookie here. Staff go to their own area
-  // once it exists.
-  redirect("/dashboard");
+  if (prev.step === "password") {
+    const password = String(form.get("password") ?? "");
+    if (staff) {
+      if (!password || !(await startStaffSignIn(email, password))) {
+        await recordFailure(email, "password");
+        return { step: "password", email, staff, error: "That password isn't right. Try again." };
+      }
+      return { step: "code", email };
+    }
+
+    const result = password ? await signInStudent(email, password) : ({ ok: false, reason: "password" } as const);
+    if (!result.ok) {
+      if (result.reason === "password") await recordFailure(email, "password");
+      const error = {
+        password: "That password isn't right. Use the one in your welcome email from the academy.",
+        "no-cohort": "Your cohort isn't open on the platform yet. Contact the academy.",
+        revoked: "This account no longer has access. Contact the academy if you think that's wrong.",
+        error: "Something went wrong signing you in. Try again in a moment.",
+      }[result.reason];
+      return { step: "password", email, staff, error };
+    }
+    redirect(result.mustChangePassword ? "/account/password" : "/dashboard");
+  }
+
+  // The code step (staff).
+  const code = String(form.get("code") ?? "").replace(/\s/g, "");
+  if (!/^\d{6}$/.test(code)) {
+    return { step: "code", email, error: "Enter the 6-digit code from the email we sent you." };
+  }
+  const result = await finishStaffSignIn(email, code);
+  if (!result.ok) {
+    if (result.reason === "expired") {
+      return { step: "password", email, staff, error: "That took too long. Enter your password again for a new code." };
+    }
+    await recordFailure(email, "code");
+    return { step: "code", email, error: "That code isn't right. Check the latest email we sent you." };
+  }
+  redirect("/staff");
 }

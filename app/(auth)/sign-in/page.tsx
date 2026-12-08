@@ -6,14 +6,10 @@ export const metadata: Metadata = { title: "Sign in" };
 
 /* Student and staff sign-in (design/01-sign-in.png).
 
-   Test accounts (development only, from signInDirectory in lib/mock.ts):
-
-     Email                         Role         Password             Code
-     tolu.adeyemi@mail.com         student      spring-cohort-dev    -
-     coach.debbie@example.com      instructor   staff-password-dev   246810
-     former.student@example.com    revoked      (refused at email)   -
-
-   Remove this once real accounts and auth are in place. */
+   Test accounts come from the development seed (pnpm db:seed, see
+   supabase/README.md): the student is SEED_STUDENT_EMAIL with
+   SEED_STUDENT_PASSWORD, and staff use SEED_STAFF_PASSWORD plus the code
+   Supabase emails them. */
 export default function SignInPage() {
   return (
     <AuthSplit

@@ -16,7 +16,15 @@ const paces = [
 
 const initialState: FeedbackState = { status: "idle" };
 
-export function FeedbackForm({ instructor, firstName }: { instructor: string; firstName: string }) {
+export function FeedbackForm({
+  sessionId,
+  instructor,
+  firstName,
+}: {
+  sessionId: string;
+  instructor: string;
+  firstName: string;
+}) {
   const [state, formAction, pending] = useActionState(sendFeedback, initialState);
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
@@ -26,7 +34,7 @@ export function FeedbackForm({ instructor, firstName }: { instructor: string; fi
   if (state.status === "sent") {
     return (
       <div role="status" className="mt-12 max-w-[640px] rounded-xl bg-surface px-7 py-8 sm:px-10 sm:py-10">
-        <span className="inline-flex size-10 items-center justify-center rounded-full bg-ink text-white" aria-hidden="true">
+        <span className="inline-flex size-10 items-center justify-center rounded-full bg-teal text-white" aria-hidden="true">
           {Icons.check}
         </span>
         <h2 className="mt-5 text-2xl">Thanks{state.anonymous ? "" : `, ${firstName}`}.</h2>
@@ -54,6 +62,7 @@ export function FeedbackForm({ instructor, firstName }: { instructor: string; fi
       action={formAction}
       className="mt-5 flex max-w-[760px] flex-1 flex-col gap-4 compact:mt-3 compact:gap-2 sm:mt-12 sm:block sm:flex-none sm:space-y-12"
     >
+      <input type="hidden" name="session" value={sessionId} />
       {/* Overall rating: radios styled as stars, so arrow keys work. */}
       {/* On short phones the legend floats left so the stars sit beside it. */}
       <fieldset>

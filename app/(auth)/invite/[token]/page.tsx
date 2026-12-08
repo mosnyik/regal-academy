@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ButtonLink } from "@/components/ui";
-import { staffInvites } from "@/lib/mock";
+import { findInvite } from "@/lib/invites";
 import { AuthSplit } from "../../AuthSplit";
 import { InviteForm } from "./InviteForm";
 
@@ -13,11 +13,7 @@ const roleNames = { instructor: "an Instructor", admin: "an Admin", owner: "an O
    (design/12-staff-invite.png). An unknown, used or expired link gets a
    short explanation instead of the form.
 
-   Test links (development only, from staffInvites in lib/mock.ts):
-     /invite/dev-invite-debbie    instructor, pending
-     /invite/dev-invite-admin     admin, pending
-     /invite/dev-invite-used      already accepted
-     /invite/dev-invite-expired   expired
+   Links are made on the owner's Team and roles page.
 
    Tokens are secret, so the page can't be prerendered per token: the shell
    renders at build time and the invite streams in behind <Suspense>. */
@@ -39,11 +35,10 @@ export default function StaffInvitePage(props: PageProps<"/invite/[token]">) {
 
 async function Invite({ params }: { params: PageProps<"/invite/[token]">["params"] }) {
   const { token } = await params;
-  // TODO(data layer): look the token up by its hash, and check its expiry.
-  const invite = staffInvites.find((i) => i.token === token);
+  const invite = await findInvite(token);
 
-  if (!invite || invite.status !== "pending") {
-    const used = invite?.status === "accepted";
+  if (invite.status !== "pending") {
+    const used = invite.status === "accepted";
     return (
       <AuthSplit
         eyebrow="Staff invitation"
@@ -82,7 +77,7 @@ async function Invite({ params }: { params: PageProps<"/invite/[token]">["params
       }
       body={note}
     >
-      <InviteForm token={invite.token} email={invite.email} name={invite.name} note={note} />
+      <InviteForm token={token} email={invite.email} name={invite.name} note={note} />
     </AuthSplit>
   );
 }

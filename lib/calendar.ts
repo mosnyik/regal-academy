@@ -1,7 +1,7 @@
-/* Calendar helpers for the class timetable: turning New York wall-clock times
-   into UTC instants, and writing the iCalendar (.ics) feed. */
+/* Calendar helpers for the class timetable: turning a cohort's wall-clock
+   times into UTC instants, and writing the iCalendar (.ics) feed. */
 
-type Session = { week: number; date: string; title: string };
+type Session = { id: string; week: number; title: string; start: Date; end: Date };
 
 /* "Thu, 28 Jan" for a YYYY-MM-DD date, independent of the server's zone. */
 export function formatSessionDate(date: string) {
@@ -51,21 +51,14 @@ function icsText(s: string) {
   return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 }
 
-export function buildCalendarFeed(opts: {
-  name: string;
-  timeZone: string;
-  startTime: string;
-  endTime: string;
-  sessions: Session[];
-  joinUrl: string;
-}) {
+export function buildCalendarFeed(opts: { name: string; sessions: Session[]; joinUrl: string }) {
   const stamp = icsDate(new Date());
   const events = opts.sessions.flatMap((s) => [
     "BEGIN:VEVENT",
-    `UID:week-${s.week}-${s.date}@regal-academy`,
+    `UID:${s.id}@regal-academy`,
     `DTSTAMP:${stamp}`,
-    `DTSTART:${icsDate(zonedTimeToUtc(s.date, opts.startTime, opts.timeZone))}`,
-    `DTEND:${icsDate(zonedTimeToUtc(s.date, opts.endTime, opts.timeZone))}`,
+    `DTSTART:${icsDate(s.start)}`,
+    `DTEND:${icsDate(s.end)}`,
     `SUMMARY:${icsText(`Week ${s.week}: ${s.title}`)}`,
     `DESCRIPTION:${icsText(`Regal Cyber Academy live class. Join at ${opts.joinUrl}`)}`,
     `URL:${opts.joinUrl}`,

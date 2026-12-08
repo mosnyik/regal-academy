@@ -1,30 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { Button, PageHeader } from "@/components/ui";
-import { formatSessionDate } from "@/lib/calendar";
+import { scheduleClass } from "./actions";
 
-type Base = { id: string; week: number | null; title: string; date: string; time: string; instructor: string };
+type Base = { id: string; week: number | null; title: string; when: string; instructor: string };
 
 export type ClassRow =
-  | (Base & { status: "held"; attended: number; minutes: number; rating: number; replies: number })
-  | (Base & { status: "live"; attending: number })
+  | (Base & {
+      status: "held";
+      attended: number;
+      minutes: number | null;
+      recorded: boolean;
+      rating: number | null;
+      replies: number;
+    })
+  | (Base & { status: "live"; attending: number; recording: boolean })
   | (Base & { status: "upcoming" });
 
-type Props = { eyebrow: string; rows: ClassRow[]; enrolled: number; instructors: string[] };
-
-/* "7:00 PM" from "19:00". */
-function formatTime(time: string) {
-  const [h, m] = time.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-}
+type Props = {
+  eyebrow: string;
+  cohortId: string;
+  timeZone: string;
+  rows: ClassRow[];
+  enrolled: number;
+  instructors: { id: string; name: string }[];
+  canSchedule: boolean;
+};
 
 const duration = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-
-function when(row: ClassRow) {
-  return `${row.status === "live" ? "Tonight" : formatSessionDate(row.date)} · ${formatTime(row.time)}`;
-}
 
 /* Every column's text for one class, shared by the table and the phone list. */
 function cells(row: ClassRow, enrolled: number) {
@@ -33,23 +38,30 @@ function cells(row: ClassRow, enrolled: number) {
       return {
         attended: <>{row.attended} of {enrolled}</>,
         // Phones drop "Held," so the duration stays on one line.
-        recording: (
+        recording: !row.recorded ? (
+          <span className="text-muted">Not recorded</span>
+        ) : (
           <span className="whitespace-nowrap text-muted">
-            <span className="hidden md:inline">Held, </span>
-            {duration(row.minutes)}
+            <span className="hidden md:inline">Held{row.minutes !== null && ", "}</span>
+            {row.minutes !== null && duration(row.minutes)}
           </span>
         ),
-        feedback: (
-          <>
-            {row.rating.toFixed(1)} of 5
-            <span className="block text-sm text-muted">{row.replies} replies</span>
-          </>
-        ),
+        feedback:
+          row.rating === null ? (
+            <span className="text-muted">No replies</span>
+          ) : (
+            <>
+              {row.rating.toFixed(1)} of 5
+              <span className="block text-sm text-muted">
+                {row.replies} {row.replies === 1 ? "reply" : "replies"}
+              </span>
+            </>
+          ),
       };
     case "live":
       return {
         attended: <>Live, {row.attending}</>,
-        recording: <span className="text-teal-deep">Recording now</span>,
+        recording: row.recording ? <span className="text-teal-deep">Recording now</span> : <span className="text-muted">Not recording</span>,
         feedback: <span className="text-muted">After class</span>,
       };
     case "upcoming":
@@ -61,10 +73,11 @@ function cells(row: ClassRow, enrolled: number) {
   }
 }
 
-export function ClassesTable({ eyebrow, rows: initialRows, enrolled, instructors }: Props) {
-  const [rows, setRows] = useState(initialRows);
+export function ClassesTable({ eyebrow, cohortId, timeZone, rows, enrolled, instructors, canSchedule }: Props) {
   const [showAll, setShowAll] = useState(false);
   const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   /* By default: every class so far, tonight's, and the next one. */
@@ -74,23 +87,18 @@ export function ClassesTable({ eyebrow, rows: initialRows, enrolled, instructors
 
   function schedule(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const row: ClassRow = {
-      id: `new-${Date.now()}`,
-      week: null,
-      title: String(form.get("title")).trim(),
-      date: String(form.get("date")),
-      time: String(form.get("time")),
-      instructor: String(form.get("instructor")),
-      status: "upcoming",
-    };
-    // TODO(data layer): insert into sessions; it then appears in every
-    // student's calendar feed.
-    setRows((list) => [...list, row].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)));
-    setShowAll(true);
-    setNotice(`Scheduled “${row.title}” for ${formatSessionDate(row.date)} at ${formatTime(row.time)}.`);
-    e.currentTarget.reset();
-    dialogRef.current?.close();
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
+    form.set("cohort", cohortId);
+    startTransition(async () => {
+      const result = await scheduleClass(form);
+      if (!result.ok) return setError(result.error);
+      setError("");
+      setShowAll(true);
+      setNotice(`Scheduled “${result.title}”.`);
+      formEl.reset();
+      dialogRef.current?.close();
+    });
   }
 
   const week = (r: ClassRow) => (r.week === null ? "Extra" : String(r.week).padStart(2, "0"));
@@ -100,7 +108,7 @@ export function ClassesTable({ eyebrow, rows: initialRows, enrolled, instructors
       <PageHeader
         eyebrow={eyebrow}
         title="Classes"
-        aside={<Button onClick={() => dialogRef.current?.showModal()}>Schedule class</Button>}
+        aside={canSchedule && <Button onClick={() => dialogRef.current?.showModal()}>Schedule class</Button>}
       />
 
       <p role="status" className="mt-6 text-teal-deep empty:hidden">
@@ -139,13 +147,13 @@ export function ClassesTable({ eyebrow, rows: initialRows, enrolled, instructors
                 </td>
                 <td className={td}>
                   {live ? (
-                    <Link href="/staff/live" className="font-medium hover:text-teal-deep">
+                    <Link href={`/staff/live?session=${r.id}`} className="font-medium hover:text-teal-deep">
                       {r.title}
                     </Link>
                   ) : (
                     <span className="font-medium">{r.title}</span>
                   )}
-                  <span className="mt-1 block text-[0.95rem] text-muted">{when(r)}</span>
+                  <span className="mt-1 block text-[0.95rem] text-muted">{r.when}</span>
                 </td>
                 <td className={`${td} hidden xl:table-cell`}>{r.instructor}</td>
                 <td className={`${td} tabular-nums`}>{c.attended}</td>
@@ -170,14 +178,14 @@ export function ClassesTable({ eyebrow, rows: initialRows, enrolled, instructors
                 </span>
                 <div className="min-w-0 flex-1">
                   {live ? (
-                    <Link href="/staff/live" className="font-medium hover:text-teal-deep">
+                    <Link href={`/staff/live?session=${r.id}`} className="font-medium hover:text-teal-deep">
                       {r.title}
                     </Link>
                   ) : (
                     <p className="font-medium">{r.title}</p>
                   )}
                   <p className="mt-1 text-sm text-muted">
-                    {when(r)} · {r.instructor}
+                    {r.when} · {r.instructor}
                   </p>
                   <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
                     <div>
@@ -219,7 +227,7 @@ export function ClassesTable({ eyebrow, rows: initialRows, enrolled, instructors
         <h2 id="schedule-title" className="text-2xl">
           Schedule a class
         </h2>
-        <p className="mt-2 text-muted">It appears in every student&apos;s calendar. Times are New York time.</p>
+        <p className="mt-2 text-muted">It appears in every student&apos;s calendar. Times are in {timeZone.replace("_", " ")} time.</p>
         <form onSubmit={schedule} className="mt-7 space-y-5">
           <Field label="Class title" htmlFor="schedule-title-input">
             <input id="schedule-title-input" name="title" required maxLength={120} className={input} />
@@ -234,16 +242,25 @@ export function ClassesTable({ eyebrow, rows: initialRows, enrolled, instructors
           </div>
           <Field label="Instructor" htmlFor="schedule-instructor">
             <select id="schedule-instructor" name="instructor" className={input}>
-              {instructors.map((name) => (
-                <option key={name}>{name}</option>
+              {instructors.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
               ))}
             </select>
           </Field>
+          {error && (
+            <p role="alert" className="text-danger">
+              {error}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-3 pt-3">
             <Button type="button" variant="outline" onClick={() => dialogRef.current?.close()}>
               Cancel
             </Button>
-            <Button type="submit">Schedule class</Button>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Saving…" : "Schedule class"}
+            </Button>
           </div>
         </form>
       </dialog>
