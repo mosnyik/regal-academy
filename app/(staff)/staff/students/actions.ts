@@ -3,7 +3,7 @@
 import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
-import { appUrl, sendMail } from "@/lib/mail";
+import { deliverWelcome, welcomeConfigured } from "@/lib/welcome-email";
 import { hashPassword } from "@/lib/password";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -27,30 +27,65 @@ function generatePassword(length = 12) {
 
 async function cohortById(id: string) {
   const supabase = await createClient();
-  const { data } = await supabase.from("cohorts").select("id, name").eq("id", id).single();
-  return data as { id: string; name: string } | null;
+  const { data } = await supabase.from("cohorts").select("id, name, starts_on").eq("id", id).single();
+  return data as { id: string; name: string; starts_on: string } | null;
 }
 
-/* Emails a login. Without email set up, returns the text to show the admin. */
-async function sendLogin(to: { name: string; email: string }, cohortName: string, password: string) {
-  const text = `Hi ${to.name.split(/\s+/)[0]},
-
-You have a place in the ${cohortName} at Regal Cyber Academy. Sign in to the academy here:
-${appUrl()}/sign-in
-
-Email: ${to.email}
-Password: ${password}
-
-You'll be asked to choose your own password the first time you sign in.
-
-Regal Cyber Academy`;
-  const sent = await sendMail({ to: to.email, subject: `Your Regal Cyber Academy login (${cohortName})`, text });
-  return sent ? null : `${to.email}: ${password}`;
+async function enabled(name: string) {
+  const { data, error } = await adminClient().from("welcome_email_controls")
+    .select("enabled").eq("cohort", name).maybeSingle();
+  return !error && data?.enabled === true;
 }
 
-/* Adds students to a cohort, each with a login like the one the marketing
-   site creates after payment (a row in its enrollments table, marked as added
-   by staff), and emails it. */
+export async function setWelcomeEmails(cohortId: string, on: boolean): Promise<ActionResult> {
+  const me = await requireStaff("students");
+  const cohort = await cohortById(cohortId);
+  if (!cohort || typeof on !== "boolean") return { ok: false, error: "Invalid cohort or setting." };
+  if (on && !welcomeConfigured()) {
+    return { ok: false, error: "Check RESEND_API_KEY, MAIL_FROM, APP_URL (HTTPS) and MAIL_DRY_RUN before enabling emails." };
+  }
+  const db = adminClient();
+  if (on) {
+    const check = await db.from("enrollments").select("balance_due, second_payment_on, login_claim_id").limit(0);
+    if (check.error) return { ok: false, error: "Check the payment and welcome email migrations before enabling delivery." };
+  }
+  const { error } = await db.from("welcome_email_controls").upsert({
+    cohort: cohort.name, enabled: on, updated_at: new Date().toISOString(),
+  }, { onConflict: "cohort" });
+  if (error) return { ok: false, error: "Could not save the welcome email setting. Check the migration." };
+  await db.from("audit_log").insert({ actor_id: me.id, action: "welcome_emails_changed", target: cohort.id, meta: { enabled: on } });
+  revalidatePath("/staff/students");
+  return { ok: true, notice: on ? "Welcome emails enabled." : "Welcome emails paused." };
+}
+
+// A bounded batch keeps each server action short. The database checks the switch
+// again for every claim and rejects cross-cohort, signed-in or already sent rows.
+export async function releaseLogins(cohortId: string, ids: string[], resend = false): Promise<ActionResult> {
+  const me = await requireStaff("students");
+  const cohort = await cohortById(cohortId);
+  if (!cohort || !Array.isArray(ids) || !ids.length || ids.length > 4 || (resend && ids.length !== 1)) {
+    return { ok: false, error: "Invalid welcome email request." };
+  }
+  if (!welcomeConfigured() || !(await enabled(cohort.name))) {
+    return { ok: false, error: "Welcome emails are paused or email delivery is unavailable." };
+  }
+  const totals = { sent: 0, failed: 0, skipped: 0 };
+  for (const id of new Set(ids)) {
+    try {
+      const result = await deliverWelcome(cohort, id, generatePassword(), resend);
+      totals[result]++;
+    } catch {
+      return { ok: false, error: "Could not verify delivery. Check the provider and refresh before retrying." };
+    }
+    if (ids.length > 1) await new Promise(resolve => setTimeout(resolve, 550));
+  }
+  await adminClient().from("audit_log").insert({
+    actor_id: me.id, action: "welcome_emails_processed", target: cohort.id, meta: totals,
+  });
+  revalidatePath("/staff/students");
+  return { ok: true, notice: `${totals.sent} sent, ${totals.failed} failed, ${totals.skipped} skipped.` };
+}
+
 export async function addStudents(cohortId: string, people: { name: string; email: string }[]): Promise<ActionResult> {
   const me = await requireStaff("students");
   const cohort = await cohortById(cohortId);
@@ -61,20 +96,21 @@ export async function addStudents(cohortId: string, people: { name: string; emai
 
   const db = adminClient();
   const emails = clean.map((p) => p.email);
-  const { data: existing } = await db
+  const { data: existing, error: lookupError } = await db
     .from("enrollments")
     .select("username")
     .eq("cohort", cohort.name)
     .not("paid_at", "is", null)
     .in("username", emails);
+  if (lookupError) return { ok: false, error: "Could not check existing enrollments." };
   const taken = new Set((existing ?? []).map((r) => r.username as string));
   const fresh = clean.filter((p) => !taken.has(p.email));
   if (fresh.length === 0) return { ok: false, error: "Everyone in that list is already in this cohort." };
 
-  const unsent: string[] = [];
+  const added: string[] = [];
   for (const p of fresh) {
     const password = generatePassword();
-    const { error } = await db.from("enrollments").insert({
+    const { data: created, error } = await db.from("enrollments").insert({
       full_name: p.name,
       email: p.email,
       username: p.email,
@@ -83,55 +119,16 @@ export async function addStudents(cohortId: string, people: { name: string; emai
       paid_at: new Date().toISOString(),
       password_hash: hashPassword(password),
       must_change_password: true,
-      login_sent_at: new Date().toISOString(),
-    });
+    }).select("id").single();
     if (error) return { ok: false, error: `Couldn't add ${p.email}. ${fresh.length > 1 ? "Students before it were added." : ""}` };
-    const shown = await sendLogin(p, cohort.name, password);
-    if (shown) unsent.push(shown);
+    added.push(created.id);
   }
   await db.from("audit_log").insert({ actor_id: me.id, action: "students_added", target: cohort.id, meta: { emails: fresh.map((p) => p.email) } });
 
   revalidatePath("/staff/students");
   const skipped = clean.length - fresh.length;
-  const summary = `Added ${fresh.length} ${fresh.length === 1 ? "student" : "students"}${skipped ? ` (${skipped} already in the cohort)` : ""}.`;
-  return {
-    ok: true,
-    notice: unsent.length
-      ? `${summary} Email isn't set up, so send these logins yourself: ${unsent.join("; ")}`
-      : `${summary} Their logins have been emailed.`,
-  };
-}
-
-/* A new password for a student who hasn't signed in (only its hash is
-   stored, so the old one can't be resent). */
-export async function resendLogins(cohortId: string, applicationIds: string[]): Promise<ActionResult> {
-  const me = await requireStaff("students");
-  const cohort = await cohortById(cohortId);
-  if (!cohort) return { ok: false, error: "That cohort no longer exists." };
-  const db = adminClient();
-  const { data: rows } = await db
-    .from("enrollments")
-    .select("id, full_name, username")
-    .eq("cohort", cohort.name)
-    .in("id", applicationIds);
-  const unsent: string[] = [];
-  for (const r of rows ?? []) {
-    const password = generatePassword();
-    await db
-      .from("enrollments")
-      .update({ password_hash: hashPassword(password), must_change_password: true, login_sent_at: new Date().toISOString() })
-      .eq("id", r.id);
-    const shown = await sendLogin({ name: r.full_name, email: r.username }, cohort.name, password);
-    if (shown) unsent.push(shown);
-  }
-  await db.from("audit_log").insert({ actor_id: me.id, action: "logins_resent", target: cohort.id, meta: { count: rows?.length ?? 0 } });
-  const n = rows?.length ?? 0;
-  return {
-    ok: true,
-    notice: unsent.length
-      ? `New logins made for ${n}. Email isn't set up, so send them yourself: ${unsent.join("; ")}`
-      : `New logins sent to ${n} ${n === 1 ? "student" : "students"}.`,
-  };
+  const summary = `Added ${fresh.length}. Skipped ${skipped}.`;
+  return { ok: true, notice: summary, releaseIds: await enabled(cohort.name) ? added : [] };
 }
 
 export async function signOutDevice(userId: string, deviceId: string): Promise<ActionResult> {

@@ -4,13 +4,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { Icons } from "@/components/Icons";
 import { Button, Card, Chip, Eyebrow } from "@/components/ui";
-import { addStudents, resendLogins, restoreStudent, revokeStudent, signOutDevice } from "./actions";
-import type { ActionResult, CohortStudent, Limits } from "./types";
+import { addStudents, releaseLogins, setWelcomeEmails, restoreStudent, revokeStudent, signOutDevice } from "./actions";
+import type { ActionResult, CohortStudent, Limits, WelcomeControl } from "./types";
 
 type Props = {
   cohorts: { id: string; name: string }[];
   cohortId: string;
   students: CohortStudent[];
+  welcome: WelcomeControl;
   limits: Limits;
 };
 
@@ -19,22 +20,52 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /* Each action is a server action (./actions.ts); the page reloads its data
    after one, so the list always shows what's saved. */
-export function StudentsAdmin({ cohorts, cohortId, students, limits }: Props) {
+export function StudentsAdmin({ cohorts, cohortId, students, limits, welcome }: Props) {
   const router = useRouter();
   const pathname = usePathname();
-  const [, startTransition] = useTransition();
+  const [busy, startTransition] = useTransition();
   const cohort = cohorts.find((c) => c.id === cohortId)?.name ?? "";
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [notice, setNotice] = useState("");
   const [managingId, setManagingId] = useState<string | null>(null);
 
+  const releaseRef = useRef<HTMLDialogElement>(null);
+  const [batch, setBatch] = useState<string[]>([]);
+  const [resend, setResend] = useState(false);
+  const [progress, setProgress] = useState("");
   const addRef = useRef<HTMLDialogElement>(null);
   const importRef = useRef<HTMLDialogElement>(null);
   const manageRef = useRef<HTMLDialogElement>(null);
 
   const enrolled = students.filter((s) => s.status !== "revoked").length;
   const invited = students.filter((s) => s.status === "invited");
+  const pending = invited.filter(s => s.welcome === "pending");
+  const failed = invited.filter(s => s.welcome === "failed");
+  const queued = [...pending, ...failed];
+  const sent = students.filter(s => s.welcome === "sent").length;
+  const sending = invited.filter(s => s.welcome === "sending").length;
+
+  function confirmRelease(list: CohortStudent[], repeat = false) {
+    setBatch(list.flatMap(s => s.applicationId ? [s.applicationId] : []));
+    setResend(repeat);
+    releaseRef.current?.showModal();
+  }
+
+  async function sendBatches(ids: string[], repeat = false): Promise<ActionResult> {
+    try {
+      for (let i = 0; i < ids.length; i += 4) {
+        setProgress(`Processing ${i + 1}–${Math.min(i + 4, ids.length)} of ${ids.length}. Keep this page open.`);
+        const result = await releaseLogins(cohortId, ids.slice(i, i + 4), repeat);
+        if (!result.ok || ids.length <= 4) return result;
+      }
+      return { ok: true, notice: "Finished processing the list. Check the email counts below." };
+    } finally {
+      setProgress("");
+      router.refresh();
+    }
+  }
+
   const started = students.filter((s) => s.status !== "invited");
   const attendance = started.length && limits.classesHeld
     ? Math.round((started.reduce((sum, s) => sum + s.attended, 0) / (started.length * limits.classesHeld)) * 100)
@@ -51,7 +82,15 @@ export function StudentsAdmin({ cohorts, cohortId, students, limits }: Props) {
   /* Runs a server action and shows its result. */
   function run(action: () => Promise<ActionResult>, after?: () => void) {
     startTransition(async () => {
-      const result = await action();
+      setNotice("");
+      let result: ActionResult;
+      try {
+        result = await action();
+        if (result.ok && result.releaseIds?.length) result = await sendBatches(result.releaseIds);
+      } catch {
+        setError("The request was interrupted. Refresh and check the current status before retrying.");
+        return;
+      }
       if (result.ok) {
         setNotice(result.notice);
         setError("");
@@ -79,6 +118,7 @@ export function StudentsAdmin({ cohorts, cohortId, students, limits }: Props) {
             </label>
             <select
               id="cohort-select"
+              disabled={busy}
               value={cohortId}
               onChange={(e) => router.push(`${pathname}?cohort=${e.target.value}`)}
               className="h-11 rounded-full border border-line-strong bg-white pr-10 pl-5 focus:border-teal focus:outline-none"
@@ -99,6 +139,67 @@ export function StudentsAdmin({ cohorts, cohortId, students, limits }: Props) {
         </div>
       </header>
 
+      <Card className="mt-7 p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-2xl sm:text-3xl">Student welcome emails</h2>
+          <button
+            type="button" role="switch" aria-label={`Student welcome emails for ${cohort}`}
+            aria-checked={welcome.enabled} disabled={!welcome.available || busy}
+            onClick={() => welcome.enabled
+              ? run(() => setWelcomeEmails(cohortId, false))
+              : confirmRelease(queued)}
+            className="flex min-h-11 items-center gap-3 rounded-full text-sm font-medium disabled:opacity-60"
+          >
+            {welcome.enabled ? "On" : "Off"}
+            <span className={`flex h-7 w-12 items-center rounded-full p-1 ${welcome.enabled ? "justify-end bg-teal-deep" : "bg-muted"}`}>
+              <span className="size-5 rounded-full bg-white shadow-sm" />
+            </span>
+          </button>
+        </div>
+        <p className="mt-1 text-sm text-muted">
+          {!welcome.available ? "Sending is disabled. Check the welcome email migration and database access."
+            : welcome.enabled ? "New students receive their enrollment confirmation and login automatically."
+            : "New students are registered now. Their login emails will wait until you turn this on."}
+        </p>
+        {welcome.available && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-4 text-sm">
+            <span>Pending <strong>{pending.length}</strong></span>
+            <span>Sent <strong>{sent}</strong></span>
+            <span className={failed.length ? "text-danger" : ""}>Failed <strong>{failed.length}</strong></span>
+            {sending > 0 && <span>Sending {sending}</span>}
+            {welcome.enabled && queued.length > 0 && (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => confirmRelease(queued)}>
+                {pending.length ? "Send remaining emails" : "Retry failed emails"}
+              </Button>
+            )}
+          </div>
+        )}
+        {progress && <p role="status" className="mt-3 text-sm text-teal-deep">{progress}</p>}
+      </Card>
+
+      <dialog className={dialogClass} ref={releaseRef} aria-labelledby="release-title">
+        <h2 id="release-title" className="text-3xl">{resend ? "Send a new login?" : welcome.enabled ? "Send remaining emails?" : "Enable welcome emails?"}</h2>
+        <p className="mt-3 text-muted">
+          {resend ? "This replaces the student’s previous temporary password."
+            : `${cohort} has ${batch.length} welcome emails ready. Each student will receive their own login, training details and any payment information. New students will receive theirs automatically.`}
+        </p>
+        <div className="mt-7 flex flex-wrap justify-end gap-3">
+          <Button type="button" variant="outline" onClick={() => releaseRef.current?.close()}>Cancel</Button>
+          <Button type="button" disabled={busy} onClick={() => {
+            releaseRef.current?.close();
+            run(async () => {
+              if (!welcome.enabled) {
+                const result = await setWelcomeEmails(cohortId, true);
+                if (!result.ok || !batch.length) return result;
+              }
+              return sendBatches(batch, resend);
+            });
+          }}>
+            {resend ? "Send new login" : batch.length ? `Send ${batch.length} ${batch.length === 1 ? "email" : "emails"}` : "Turn on"}
+          </Button>
+        </div>
+      </dialog>
+
       <p role="status" className="mt-6 break-words text-teal-deep empty:hidden">
         {notice}
       </p>
@@ -112,27 +213,9 @@ export function StudentsAdmin({ cohorts, cohortId, students, limits }: Props) {
         <StatCard label="Enrolled" value={String(enrolled)} />
         <StatCard label="Average attendance" value={`${attendance}%`} />
         <StatCard
-          label="Invites not yet accepted"
-          shortLabel="Invites pending"
+          label="Students yet to sign in"
+          shortLabel="Yet to sign in"
           value={String(invited.length)}
-          action={
-            invited.length > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  run(() =>
-                    resendLogins(
-                      cohortId,
-                      invited.map((s) => s.applicationId).filter((id): id is string => Boolean(id)),
-                    ),
-                  )
-                }
-                className="text-sm font-medium text-teal-deep hover:text-teal sm:inline-flex sm:h-10 sm:items-center sm:rounded-full sm:border sm:border-line-strong sm:px-5 sm:text-[0.95rem] sm:font-normal sm:text-ink sm:transition-colors sm:hover:bg-surface sm:hover:text-ink"
-              >
-                Resend
-              </button>
-            )
-          }
         />
       </div>
 
@@ -250,11 +333,10 @@ export function StudentsAdmin({ cohorts, cohortId, students, limits }: Props) {
           const userId = managing.userId;
           run(() => signOutDevice(userId, deviceId));
         }}
-        onResendInvite={() => {
-          if (!managing?.applicationId) return;
-          const id = managing.applicationId;
-          run(() => resendLogins(cohortId, [id]));
-        }}
+        onResendInvite={welcome.enabled && !busy && managing?.welcome === "sent" ? () => {
+          manageRef.current?.close();
+          confirmRelease([managing], true);
+        } : undefined}
         onRevoke={() => {
           if (!managing?.userId) return;
           const userId = managing.userId;
@@ -309,7 +391,10 @@ function StatCard({
 
 function StatusChip({ student: s }: { student: CohortStudent }) {
   if (s.status === "revoked") return <Chip tone="neutral">Revoked</Chip>;
-  if (s.status === "invited") return <Chip tone="teal">Invite sent</Chip>;
+  if (s.status === "invited") {
+    if (s.welcome === "failed") return <Chip tone="danger">Email failed</Chip>;
+    return <Chip tone="teal">{s.welcome === "sent" ? "Invite sent" : s.welcome === "sending" ? "Sending" : "Pending"}</Chip>;
+  }
   if (s.captureAlerts.length > 0) {
     return (
       <Chip tone="danger">
@@ -378,7 +463,7 @@ function AddStudentDialog({
       <h2 id="add-title" className="text-2xl">
         Add a student
       </h2>
-      <p className="mt-2 text-muted">We email them a login for the academy. They choose their own password when they first sign in.</p>
+      <p className="mt-2 text-muted">The cohort’s welcome email setting controls when the student receives their login.</p>
       <form onSubmit={submit} noValidate className="mt-7 space-y-5">
         <div>
           <label htmlFor="add-name" className="mb-2 block font-medium">
@@ -410,7 +495,7 @@ function AddStudentDialog({
           <Button type="button" variant="outline" onClick={() => dialogRef.current?.close()}>
             Cancel
           </Button>
-          <Button type="submit">Send invite</Button>
+          <Button type="submit">Add student</Button>
         </div>
       </form>
     </dialog>
@@ -481,8 +566,7 @@ function ImportDialog({
       </h2>
       <p className="mt-2 leading-relaxed text-muted">
         A CSV file with an <span className="font-medium text-ink">email</span> column, and a{" "}
-        <span className="font-medium text-ink">name</span> column if you have one. Each student gets their own login by
-        email.
+        <span className="font-medium text-ink">name</span> column if you have one. The cohort’s welcome email setting controls when logins are sent.
       </p>
 
       <label className="mt-7 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 py-8 text-center transition-colors hover:bg-surface has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-teal">
@@ -498,7 +582,7 @@ function ImportDialog({
           ) : (
             <>
               <p>
-                <span className="font-medium">{count}</span> new {count === 1 ? "student" : "students"} to invite
+                <span className="font-medium">{count}</span> new {count === 1 ? "student" : "students"} to add
                 {parsed.skipped > 0 && (
                   <span className="text-muted">
                     {" "}
@@ -534,7 +618,7 @@ function ImportDialog({
             dialogRef.current?.close();
           }}
         >
-          {count > 0 ? `Invite ${count} ${count === 1 ? "student" : "students"}` : "Invite students"}
+          {count > 0 ? `Add ${count} ${count === 1 ? "student" : "students"}` : "Add students"}
         </Button>
       </div>
     </dialog>
@@ -555,7 +639,7 @@ function ManageDialog({
   student: CohortStudent | null;
   limits: Limits;
   onSignOutDevice: (deviceId: string) => void;
-  onResendInvite: () => void;
+  onResendInvite?: () => void;
   onRevoke: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -654,7 +738,7 @@ function ManageDialog({
               </div>
             ) : (
               <div className="flex flex-wrap justify-between gap-3">
-                {s.status === "invited" && s.applicationId ? (
+                {s.status === "invited" && s.applicationId && onResendInvite ? (
                   <Button type="button" variant="outline" onClick={onResendInvite}>
                     Send a new login
                   </Button>

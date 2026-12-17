@@ -11,6 +11,7 @@ export type CohortStudent = {
   name: string;
   email: string;
   status: StudentStatus;
+  welcome?: "sent" | "failed" | "pending" | "sending";
   attended: number;
   devices: { id: string; label: string; lastSeen: string }[];
   captureAlerts: { id: string; what: string; when: string }[];
@@ -18,4 +19,6 @@ export type CohortStudent = {
 
 export type Limits = { maxDevices: number; classesHeld: number };
 
-export type ActionResult = { ok: true; notice: string } | { ok: false; error: string };
+export type ActionResult = { ok: true; notice: string; releaseIds?: string[] } | { ok: false; error: string };
+
+export type WelcomeControl = { enabled: boolean; available: boolean };

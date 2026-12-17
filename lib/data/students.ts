@@ -13,13 +13,13 @@ export async function cohortRoster(cohort: { id: string; name: string; timeZone:
   const held = sessions.filter((s) => isOver(s, now) || s.status === "live");
   const heldIds = held.map((s) => s.id);
 
-  const { data: members } = await supabase
+  const { data: members, error: membersError } = await supabase
     .from("cohort_members")
     .select("user_id, application_id, revoked_at, user:users(id, name, email, status)")
     .eq("cohort_id", cohort.id);
   const userIds = (members ?? []).map((m) => m.user_id as string);
 
-  const [{ data: devices }, { data: attendance }, { data: alerts }, { data: applications }] = await Promise.all([
+  const [{ data: devices }, { data: attendance }, { data: alerts }, { data: applications, error: applicationsError }] = await Promise.all([
     supabase.from("devices").select("id, user_id, label, last_seen_at").in("user_id", userIds).is("revoked_at", null),
     supabase.from("attendance").select("user_id, session_id").in("session_id", heldIds),
     supabase
@@ -64,6 +64,27 @@ export async function cohortRoster(cohort: { id: string; name: string; timeZone:
     };
   });
 
+  // Keep the existing roster readable during deployment, but disable sending
+  // if either delivery tracking or the switch is unavailable.
+  const [control, tracking] = await Promise.all([
+    adminClient().from("welcome_email_controls").select("enabled").eq("cohort", cohort.name).maybeSingle(),
+    adminClient().from("enrollments")
+      .select("id, login_sent_at, login_email_error, login_claimed_at, must_change_password, balance_due, second_payment_on")
+      .eq("cohort", cohort.name).not("paid_at", "is", null),
+  ]);
+  const available = !control.error && !tracking.error && !membersError && !applicationsError;
+  const welcome = { enabled: available && control.data?.enabled === true, available };
+  const status = new Map<string, CohortStudent["welcome"]>();
+  for (const row of tracking.data ?? []) {
+    const age = Date.now() - Date.parse(row.login_claimed_at);
+    if (row.login_sent_at) status.set(row.id, "sent");
+    else if (row.must_change_password) status.set(row.id, row.login_claimed_at
+      ? age < 1800000 ? "sending" : "failed"
+      : row.login_email_error ? "failed" : "pending");
+  }
+  for (const s of signedUp) {
+    if (s.applicationId && status.get(s.applicationId) === "sent") s.welcome = "sent";
+  }
   const known = new Set(signedUp.map((s) => s.email));
   const pending: CohortStudent[] = (applications ?? [])
     .map((a) => ({ ...a, login: String(a.username ?? a.email).toLowerCase() }))
@@ -71,6 +92,7 @@ export async function cohortRoster(cohort: { id: string; name: string; timeZone:
     .map((a) => ({
       userId: null,
       applicationId: a.id,
+      welcome: status.get(a.id),
       key: `application-${a.id}`,
       name: a.full_name || a.login,
       email: a.login,
@@ -80,5 +102,5 @@ export async function cohortRoster(cohort: { id: string; name: string; timeZone:
       captureAlerts: [],
     }));
 
-  return { students: [...pending, ...signedUp].sort((a, b) => a.name.localeCompare(b.name)), classesHeld: held.length };
+  return { welcome, students: [...pending, ...signedUp].sort((a, b) => a.name.localeCompare(b.name)), classesHeld: held.length };
 }

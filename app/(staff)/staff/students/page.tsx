@@ -19,10 +19,12 @@ export default async function StaffStudentsPage(props: PageProps<"/staff/student
     return <p className="text-muted">No cohorts yet. Run the seed or add a cohort in Supabase (see supabase/README.md).</p>;
   }
   const sessions = await cohortSessions(cohort.id);
-  const { students, classesHeld } = await cohortRoster(cohort, sessions);
+  const { students, classesHeld, welcome } = await cohortRoster(cohort, sessions);
 
   return (
     <StudentsAdmin
+      key={cohort.id}
+      welcome={welcome}
       cohorts={all.map((c) => ({ id: c.id, name: c.name }))}
       cohortId={cohort.id}
       students={students}
