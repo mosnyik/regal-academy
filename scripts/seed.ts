@@ -167,6 +167,7 @@ classes.push({
   starts_at: soon.toISOString(),
   ends_at: new Date(soon.getTime() + 3 * 3_600_000).toISOString(),
   instructor_id: instructorId,
+  status: "scheduled", // bulk inserts send null, not the default, for a key other rows have
 });
 check(await db.from("sessions").insert(classes), "Classes");
 
