@@ -13,13 +13,12 @@ export const roleLabels: Record<StaffRole, string> = {
   owner: "Owner",
 };
 
-export type Permission = "teach" | "schedule" | "students" | "recordings" | "team";
+export type Permission = "teach" | "schedule" | "students" | "team";
 
 export const permissions: { key: Permission; label: string; roles: StaffRole[] }[] = [
   { key: "teach", label: "Teach, record and moderate classes", roles: ["instructor", "admin", "owner"] },
   { key: "schedule", label: "Schedule classes", roles: ["admin", "owner"] },
   { key: "students", label: "Manage students and send invites", roles: ["admin", "owner"] },
-  { key: "recordings", label: "Release recordings", roles: ["admin", "owner"] },
   { key: "team", label: "Manage team and roles", roles: ["owner"] },
 ];
 

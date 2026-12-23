@@ -198,7 +198,7 @@ export function TeamAdmin({ members, me }: { members: Row[]; me: string }) {
                   <span>
                     <span className="block font-medium">{roleLabels[r]}</span>
                     <span className="block text-sm text-muted">
-                      {r === "instructor" ? "Teaches and records classes" : "Also runs classes, students and recordings"}
+                      {r === "instructor" ? "Teaches and records classes" : "Also schedules classes and manages students"}
                     </span>
                   </span>
                 </label>

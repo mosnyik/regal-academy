@@ -10,7 +10,6 @@ export type CohortSummary = {
   startsOn: string;
   endsOn: string;
   timeZone: string;
-  recordingsReleasedAt: string | null;
 };
 
 /* All cohorts, newest first. */
@@ -18,7 +17,7 @@ export async function cohorts(): Promise<CohortSummary[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("cohorts")
-    .select("id, name, starts_on, ends_on, time_zone, recordings_released_at")
+    .select("id, name, starts_on, ends_on, time_zone")
     .order("starts_on", { ascending: false });
   if (error) throw error;
   return (data ?? []).map((c) => ({
@@ -27,7 +26,6 @@ export async function cohorts(): Promise<CohortSummary[]> {
     startsOn: c.starts_on,
     endsOn: c.ends_on,
     timeZone: c.time_zone,
-    recordingsReleasedAt: c.recordings_released_at,
   }));
 }
 

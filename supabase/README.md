@@ -21,6 +21,7 @@ supabase/migrations/20261208000000_schema.sql
 supabase/migrations/20261217000000_welcome_email_controls.sql
 supabase/migrations/20261223000000_reactions_broadcast.sql
 supabase/migrations/20261223010000_chat_broadcast.sql
+supabase/migrations/20261223020000_recordings_after_class.sql
 ```
 
 They turn on Row Level Security for every academy table, and set up
@@ -76,9 +77,9 @@ How a class runs:
 3. The chat works like Google Meet's: students see it from when they join, it
    closes when class ends, and it's kept only with the recording. If there's
    no recording, it's deleted. Community posts are separate and are kept.
-4. "End class" stops the stream. Mux finishes the recording. Recordings
-   stay private until an admin clicks "Release recordings" on the Classes
-   page after the cohort ends.
+4. "End class" stops the stream. Mux finishes the recording, and it
+   opens to the cohort's students by itself, usually within minutes. This
+   depends on the webhook reaching the app.
 
 ## 5. Demo data (optional)
 

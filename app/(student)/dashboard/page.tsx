@@ -39,8 +39,6 @@ export default async function DashboardPage() {
   const upcoming = sessions.filter((s) => !isOver(s, now)).slice(0, 3);
 
   const lab = exercises.find((e) => e.status === "in-progress");
-  const lastClass = sessions.at(-1);
-  const opensOn = lastClass ? format(lastClass.endsAt, tz, { day: "numeric", month: "long" }) : null;
   const weekday = sessions[0] ? format(sessions[0].startsAt, tz, { weekday: "long" }) : null;
   const quickCards = [
     {
@@ -61,10 +59,8 @@ export default async function DashboardPage() {
     },
     {
       label: "Recordings",
-      title: me.cohort.recordingsReleasedAt ? "Ready to watch" : "After graduation",
-      body: me.cohort.recordingsReleasedAt
-        ? `All ${sessions.length} classes are open.`
-        : `All ${sessions.length} classes open${opensOn ? ` after ${opensOn}` : " after the course"}.`,
+      title: "Missed a class?",
+      body: "Each recording opens soon after its class ends.",
       action: "View",
       href: "/recordings",
     },

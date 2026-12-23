@@ -17,7 +17,7 @@ export type Viewer = {
 
 export type StudentViewer = Viewer & {
   role: "student";
-  cohort: { id: string; courseId: string; name: string; startsOn: string; endsOn: string; timeZone: string; recordingsReleasedAt: string | null };
+  cohort: { id: string; courseId: string; name: string; startsOn: string; endsOn: string; timeZone: string };
 };
 
 /* The session's verified JWT claims, or null. */
@@ -65,7 +65,7 @@ export const requireStudent = cache(async (): Promise<StudentViewer> => {
     getViewer(),
     supabase
       .from("cohort_members")
-      .select("cohort:cohorts(id, course_id, name, starts_on, ends_on, time_zone, recordings_released_at)")
+      .select("cohort:cohorts(id, course_id, name, starts_on, ends_on, time_zone)")
       .eq("user_id", claims.sub)
       .is("revoked_at", null)
       .order("enrolled_at", { ascending: false })
@@ -76,7 +76,7 @@ export const requireStudent = cache(async (): Promise<StudentViewer> => {
   if (viewer.role !== "student") redirect("/staff");
 
   const cohort = data?.cohort as unknown as
-    | { id: string; course_id: string; name: string; starts_on: string; ends_on: string; time_zone: string; recordings_released_at: string | null }
+    | { id: string; course_id: string; name: string; starts_on: string; ends_on: string; time_zone: string }
     | null
     | undefined;
   if (!cohort) redirect("/sign-in?reason=no-cohort");
@@ -91,7 +91,6 @@ export const requireStudent = cache(async (): Promise<StudentViewer> => {
       startsOn: cohort.starts_on,
       endsOn: cohort.ends_on,
       timeZone: cohort.time_zone,
-      recordingsReleasedAt: cohort.recordings_released_at,
     },
   };
 });

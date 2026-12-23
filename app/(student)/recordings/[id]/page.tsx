@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Recording" };
 
-/* One class's recording, once the cohort's recordings are released. It
+/* One class's recording, once the class has ended and Mux has it ready. It
    plays from Mux with signed tokens and DRM, under the watermark. The
    chat from class sits beside it (the architecture doc). */
 export default async function RecordingPage(props: PageProps<"/recordings/[id]">) {
@@ -22,7 +22,7 @@ export default async function RecordingPage(props: PageProps<"/recordings/[id]">
   if (!session) notFound();
 
   const supabase = await createClient();
-  // Row Level Security returns nothing until the cohort's recordings are released.
+  // Row Level Security returns nothing until the class has ended and its recording is ready.
   const { data: parts } = await supabase
     .from("recordings")
     .select("id, playback_id, duration_seconds")
@@ -47,7 +47,7 @@ export default async function RecordingPage(props: PageProps<"/recordings/[id]">
     return (
       <>
         {header}
-        <p className="mt-10 text-lg text-muted">This recording isn&apos;t available yet.</p>
+        <p className="mt-10 text-lg text-muted">This recording isn&apos;t available. If the class has just ended, check again in a few minutes.</p>
       </>
     );
   }

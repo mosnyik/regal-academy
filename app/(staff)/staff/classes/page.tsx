@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
-import { FeaturePanel } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { cohortSessions, format, isOver, sameDay, shortDate, clock } from "@/lib/data/classes";
+import { cohortSessions, isOver, sameDay, shortDate, clock } from "@/lib/data/classes";
 import { pickCohort, teachers } from "@/lib/data/staff";
 import { can } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { ClassesTable, type ClassRow } from "./ClassesTable";
-import { ReleaseButton } from "./ReleaseButton";
 
 export const metadata: Metadata = { title: "Classes" };
 
 /* Staff view of a cohort's classes (design/09-admin-classes.png): who came,
-   whether it was recorded, and what students thought of it. Recordings are
-   released to students only once the cohort has ended. */
+   whether it was recorded, and what students thought of it. Each
+   recording opens to students by itself once the class has ended. */
 export default async function StaffClassesPage() {
   const me = await requireStaff();
   const { cohort } = await pickCohort();
@@ -58,8 +56,6 @@ export default async function StaffClassesPage() {
   });
 
   const current = sessions.find((s) => !isOver(s, now));
-  const ended = cohort.endsOn <= now.toISOString().slice(0, 10);
-  const endsOn = format(new Date(`${cohort.endsOn}T12:00:00Z`), "UTC", { day: "numeric", month: "long" });
 
   return (
     <>
@@ -73,32 +69,6 @@ export default async function StaffClassesPage() {
         canSchedule={can(me.role, "schedule")}
       />
 
-      {can(me.role, "recordings") && (
-        <FeaturePanel className="mt-12 flex flex-col gap-7 px-7 py-9 md:px-12 md:py-12 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="font-medium text-teal-deep">Recordings</p>
-            <h2 className="mt-3 text-2xl md:text-[1.75rem]">
-              {cohort.recordingsReleasedAt
-                ? "Recordings are released to students."
-                : ended
-                  ? "The cohort has ended. Recordings can be released."
-                  : `Release opens when the cohort ends on ${endsOn}.`}
-            </h2>
-            <p className="mt-4 max-w-[62ch] leading-relaxed text-muted">
-              Mux records every class. Recordings stay private until you release them, then this cohort&apos;s students
-              can watch them, protected by signed links and DRM.
-            </p>
-          </div>
-          {!cohort.recordingsReleasedAt && (
-            <ReleaseButton
-              cohortId={cohort.id}
-              cohortName={cohort.name}
-              enabled={ended}
-              note={ended ? undefined : `Available from ${endsOn}`}
-            />
-          )}
-        </FeaturePanel>
-      )}
     </>
   );
 }
