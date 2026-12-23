@@ -1,33 +1,31 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { format, isOver, type ClassSession } from "./classes";
+import { cohortSessions, format, isOver } from "./classes";
 import type { CohortStudent } from "@/app/(staff)/staff/students/types";
 
 /* A cohort's roster for the staff students page: everyone with an academy
    account in the cohort, plus students who paid on the marketing site but
    haven't signed in yet ("invited"). Call only after requireStaff("students"). */
-export async function cohortRoster(cohort: { id: string; name: string; timeZone: string }, sessions: ClassSession[]) {
+export async function cohortRoster(cohort: { id: string; name: string; timeZone: string }) {
   const supabase = await createClient();
   const now = new Date();
-  const held = sessions.filter((s) => isOver(s, now) || s.status === "live");
-  const heldIds = held.map((s) => s.id);
 
-  const { data: members, error: membersError } = await supabase
-    .from("cohort_members")
-    .select("user_id, application_id, revoked_at, user:users(id, name, email, status)")
-    .eq("cohort_id", cohort.id);
-  const userIds = (members ?? []).map((m) => m.user_id as string);
-
-  const [{ data: devices }, { data: attendance }, { data: alerts }, { data: applications, error: applicationsError }] = await Promise.all([
-    supabase.from("devices").select("id, user_id, label, last_seen_at").in("user_id", userIds).is("revoked_at", null),
-    supabase.from("attendance").select("user_id, session_id").in("session_id", heldIds),
+  // Everything that needs only the cohort, at once. Keep the existing roster
+  // readable during deployment, but disable sending if either delivery
+  // tracking or the switch is unavailable.
+  const [
+    sessions,
+    { data: members, error: membersError },
+    { data: applications, error: applicationsError },
+    control,
+    tracking,
+  ] = await Promise.all([
+    cohortSessions(cohort.id),
     supabase
-      .from("audit_log")
-      .select("id, target, meta, created_at")
-      .eq("action", "capture_alert")
-      .in("target", userIds)
-      .order("created_at", { ascending: false }),
+      .from("cohort_members")
+      .select("user_id, application_id, revoked_at, user:users(id, name, email, status)")
+      .eq("cohort_id", cohort.id),
     // The marketing site's paid enrollments for this cohort (secret key: it has no policies).
     adminClient()
       .from("enrollments")
@@ -35,7 +33,30 @@ export async function cohortRoster(cohort: { id: string; name: string; timeZone:
       .eq("cohort", cohort.name)
       .not("paid_at", "is", null)
       .not("password_hash", "is", null),
+    adminClient().from("welcome_email_controls").select("enabled").eq("cohort", cohort.name).maybeSingle(),
+    adminClient().from("enrollments")
+      .select("id, login_sent_at, login_email_error, login_claimed_at, must_change_password, balance_due, second_payment_on")
+      .eq("cohort", cohort.name).not("paid_at", "is", null),
   ]);
+  const held = sessions.filter((s) => isOver(s, now) || s.status === "live");
+  const heldIds = held.map((s) => s.id);
+  const userIds = (members ?? []).map((m) => m.user_id as string);
+
+  const [{ data: devices }, { data: attendance }, { data: alerts }] = await Promise.all([
+    supabase.from("devices").select("id, user_id, label, last_seen_at").in("user_id", userIds).is("revoked_at", null),
+    // Counted by the database: listing the rows would stop at Supabase's 1,000-row limit.
+    supabase.from("users").select("id, attendance(count)").in("id", userIds).in("attendance.session_id", heldIds),
+    supabase
+      .from("audit_log")
+      .select("id, target, meta, created_at")
+      .eq("action", "capture_alert")
+      .in("target", userIds)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  const attended = new Map(
+    ((attendance ?? []) as unknown as { id: string; attendance: { count: number }[] }[]).map((u) => [u.id, u.attendance[0]?.count ?? 0]),
+  );
 
   const when = (iso: string) =>
     format(new Date(iso), cohort.timeZone, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -50,7 +71,7 @@ export async function cohortRoster(cohort: { id: string; name: string; timeZone:
       name: user.name,
       email: user.email,
       status: revoked ? "revoked" : user.status === "invited" ? "invited" : "active",
-      attended: (attendance ?? []).filter((a) => a.user_id === user.id).length,
+      attended: attended.get(user.id) ?? 0,
       devices: (devices ?? [])
         .filter((d) => d.user_id === user.id)
         .map((d) => ({ id: d.id, label: d.label, lastSeen: when(d.last_seen_at) })),
@@ -64,14 +85,6 @@ export async function cohortRoster(cohort: { id: string; name: string; timeZone:
     };
   });
 
-  // Keep the existing roster readable during deployment, but disable sending
-  // if either delivery tracking or the switch is unavailable.
-  const [control, tracking] = await Promise.all([
-    adminClient().from("welcome_email_controls").select("enabled").eq("cohort", cohort.name).maybeSingle(),
-    adminClient().from("enrollments")
-      .select("id, login_sent_at, login_email_error, login_claimed_at, must_change_password, balance_due, second_payment_on")
-      .eq("cohort", cohort.name).not("paid_at", "is", null),
-  ]);
   const available = !control.error && !tracking.error && !membersError && !applicationsError;
   const welcome = { enabled: available && control.data?.enabled === true, available };
   const status = new Map<string, CohortStudent["welcome"]>();

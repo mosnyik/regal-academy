@@ -117,7 +117,7 @@ export async function addStudents(cohortId: string, people: { name: string; emai
       cohort: cohort.name,
       payment_status: "added-by-staff",
       paid_at: new Date().toISOString(),
-      password_hash: hashPassword(password),
+      password_hash: await hashPassword(password),
       must_change_password: true,
     }).select("id").single();
     if (error) return { ok: false, error: `Couldn't add ${p.email}. ${fresh.length > 1 ? "Students before it were added." : ""}` };

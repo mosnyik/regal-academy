@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { exerciseRows, type moduleRows } from "./course";
 import { isOver, nextSession, sameDay, type ClassSession } from "./classes";
 
 /* What the student pages read about the signed-in student. Every query runs
@@ -27,20 +28,13 @@ export type ModuleStatus = "done" | "current" | "todo";
 
 /* The course's modules, marked done once all their classes are over, and
    current for the next class's module. */
-export async function courseModules(cohortId: string, sessions: ClassSession[], now: Date) {
-  const supabase = await createClient();
-  const { data: cohort } = await supabase.from("cohorts").select("course_id").eq("id", cohortId).single();
-  const { data } = await supabase
-    .from("modules")
-    .select("id, title, position")
-    .eq("course_id", cohort?.course_id ?? "")
-    .order("position");
+export function courseModules(modules: Awaited<ReturnType<typeof moduleRows>>, sessions: ClassSession[], now: Date) {
   const current = nextSession(sessions, now)?.moduleId ?? null;
-  return (data ?? []).map((m): { title: string; status: ModuleStatus } => {
+  return modules.map((m): { title: string; status: ModuleStatus } => {
     const own = sessions.filter((s) => s.moduleId === m.id);
     const status: ModuleStatus =
       m.id === current ? "current" : own.length > 0 && own.every((s) => isOver(s, now)) ? "done" : "todo";
-    return { title: m.title as string, status };
+    return { title: m.title, status };
   });
 }
 
@@ -61,19 +55,14 @@ export type Exercise = {
   dueOn: string | null;
 };
 
-export async function labExercises(userId: string, cohortId: string): Promise<Exercise[]> {
+export async function labExercises(userId: string, courseId: string): Promise<Exercise[]> {
   const supabase = await createClient();
-  const { data: cohort } = await supabase.from("cohorts").select("course_id").eq("id", cohortId).single();
-  const [{ data: exercises }, { data: progress }] = await Promise.all([
-    supabase
-      .from("lab_exercises")
-      .select("id, week, title, topic, module, brief, step_names")
-      .eq("course_id", cohort?.course_id ?? "")
-      .order("week"),
+  const [exercises, { data: progress }] = await Promise.all([
+    exerciseRows(courseId),
     supabase.from("lab_progress").select("exercise_id, status, step, due_on").eq("user_id", userId),
   ]);
   const mine = new Map((progress ?? []).map((p) => [p.exercise_id as string, p]));
-  return (exercises ?? []).map((e) => {
+  return exercises.map((e) => {
     const p = mine.get(e.id);
     return {
       id: e.id,
@@ -92,19 +81,20 @@ export async function labExercises(userId: string, cohortId: string): Promise<Ex
 
 export type LabFeedback = { week: number; coach: string; createdAt: Date; quote: string; points: string[] };
 
-export async function latestLabFeedback(userId: string, exercises: Exercise[]): Promise<LabFeedback | null> {
+export async function latestLabFeedback(userId: string): Promise<LabFeedback | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("lab_feedback")
-    .select("exercise_id, coach_id, quote, points, created_at")
+    .select("quote, points, created_at, exercise:lab_exercises(week), coach:people!coach_id(name)")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (!data) return null;
-  const { data: coach } = await supabase.from("people").select("name").eq("id", data.coach_id ?? "").maybeSingle();
+  const exercise = data.exercise as unknown as { week: number } | null;
+  const coach = data.coach as unknown as { name: string } | null;
   return {
-    week: exercises.find((e) => e.id === data.exercise_id)?.week ?? 0,
+    week: exercise?.week ?? 0,
     coach: coach?.name ?? "Your coach",
     createdAt: new Date(data.created_at),
     quote: data.quote,

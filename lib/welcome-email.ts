@@ -24,7 +24,7 @@ export async function deliverWelcome(cohort: Cohort, id: string, password: strin
   if (error) throw error;
   if (!row?.username || (!resend && row.login_sent_at)) return "skipped";
   const { data: claim, error: lockError } = await db.rpc("claim_welcome_email", {
-    student_id: id, cohort_name: cohort.name, new_hash: hashPassword(password),
+    student_id: id, cohort_name: cohort.name, new_hash: await hashPassword(password),
     previous_send: resend ? row.login_sent_at : null,
   });
   if (lockError) throw lockError;

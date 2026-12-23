@@ -20,7 +20,7 @@ export default async function CommunityPage() {
   const [{ data: rows }, { count: members }, { data: events }] = await Promise.all([
     supabase
       .from("posts")
-      .select("id, author_id, category, body, pinned, created_at, post_likes(user_id), post_replies(count)")
+      .select("id, author_id, category, body, pinned, created_at, post_likes(user_id), post_replies(count), author:people!author_id(name, role)")
       .eq("cohort_id", me.cohort.id)
       .order("created_at", { ascending: false })
       .limit(100),
@@ -38,14 +38,8 @@ export default async function CommunityPage() {
       .order("starts_at"),
   ]);
 
-  const authorIds = [...new Set((rows ?? []).map((r) => r.author_id as string))];
-  const { data: people } = authorIds.length
-    ? await supabase.from("people").select("id, name, role").in("id", authorIds)
-    : { data: [] };
-  const byId = new Map((people ?? []).map((p) => [p.id as string, p]));
-
   const posts: Post[] = (rows ?? []).map((r) => {
-    const author = byId.get(r.author_id);
+    const author = r.author as unknown as { name: string; role: string } | null;
     const likes = (r.post_likes ?? []) as { user_id: string }[];
     const replies = (r.post_replies as unknown as { count: number }[] | null)?.[0]?.count ?? 0;
     return {

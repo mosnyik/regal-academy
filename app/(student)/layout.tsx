@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AppShell, type NavItem } from "@/components/AppShell";
+import { ShellLoading } from "@/components/Loading";
 import { requireStudent } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -17,7 +18,7 @@ const nav: NavItem[] = [
    renders per request, inside this Suspense boundary. */
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<ShellLoading />}>
       <StudentShell>{children}</StudentShell>
     </Suspense>
   );
@@ -40,13 +41,5 @@ async function StudentShell({ children }: { children: React.ReactNode }) {
     <AppShell nav={nav} user={{ name: me.name, detail: me.cohort.name }}>
       {children}
     </AppShell>
-  );
-}
-
-function Loading() {
-  return (
-    <p role="status" className="p-10 text-muted">
-      Loading…
-    </p>
   );
 }

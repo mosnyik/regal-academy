@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppShell, type NavItem } from "@/components/AppShell";
+import { ShellLoading } from "@/components/Loading";
 import { requireStaff } from "@/lib/auth";
 import { can, roleLabels, type Permission } from "@/lib/roles";
 
@@ -17,7 +18,7 @@ const nav: (NavItem & { needs?: Permission })[] = [
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<ShellLoading />}>
       <StaffShell>{children}</StaffShell>
     </Suspense>
   );
@@ -30,13 +31,5 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
     <AppShell nav={items} area="Staff" user={{ name: me.name, detail: roleLabels[me.role] }}>
       {children}
     </AppShell>
-  );
-}
-
-function Loading() {
-  return (
-    <p role="status" className="p-10 text-muted">
-      Loading…
-    </p>
   );
 }

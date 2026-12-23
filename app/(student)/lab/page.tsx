@@ -16,8 +16,11 @@ export default async function LabPage() {
   const me = await requireStudent();
   const tz = me.cohort.timeZone;
   const connected = labConfig() !== null;
-  const [all, sessions] = await Promise.all([labExercises(me.id, me.cohort.id), cohortSessions(me.cohort.id)]);
-  const feedback = await latestLabFeedback(me.id, all);
+  const [all, sessions, feedback] = await Promise.all([
+    labExercises(me.id, me.cohort.courseId),
+    cohortSessions(me.cohort.id),
+    latestLabFeedback(me.id),
+  ]);
   const total = all.length;
   // Exercises open with their class: list those open so far, and the next one.
   const exercises = all.filter((e, i) => e.status !== "locked" || i === 0 || all[i - 1].status !== "locked");

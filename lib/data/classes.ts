@@ -33,19 +33,19 @@ type SessionRow = {
   mux_playback_id: string | null;
   started_at: string | null;
   ended_at: string | null;
+  instructor: { name: string } | null;
 };
 
 export async function cohortSessions(cohortId: string): Promise<ClassSession[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sessions")
-    .select("id, week, title, starts_at, ends_at, status, instructor_id, module_id, mux_playback_id, started_at, ended_at")
+    .select("id, week, title, starts_at, ends_at, status, instructor_id, module_id, mux_playback_id, started_at, ended_at, instructor:people!instructor_id(name)")
     .eq("cohort_id", cohortId)
     .neq("status", "cancelled")
     .order("starts_at");
   if (error) throw error;
-  const rows = (data ?? []) as SessionRow[];
-  const names = await namesOf(rows.map((r) => r.instructor_id));
+  const rows = (data ?? []) as unknown as SessionRow[];
   return rows.map((r) => ({
     id: r.id,
     week: r.week,
@@ -54,7 +54,7 @@ export async function cohortSessions(cohortId: string): Promise<ClassSession[]> 
     endsAt: new Date(r.ends_at),
     status: r.status,
     instructorId: r.instructor_id,
-    instructor: r.instructor_id ? (names.get(r.instructor_id) ?? null) : null,
+    instructor: r.instructor?.name ?? null,
     moduleId: r.module_id,
     playbackId: r.mux_playback_id,
     startedAt: r.started_at ? new Date(r.started_at) : null,

@@ -17,19 +17,26 @@ export type Viewer = {
 
 export type StudentViewer = Viewer & {
   role: "student";
-  cohort: { id: string; name: string; startsOn: string; endsOn: string; timeZone: string; recordingsReleasedAt: string | null };
+  cohort: { id: string; courseId: string; name: string; startsOn: string; endsOn: string; timeZone: string; recordingsReleasedAt: string | null };
 };
+
+/* The session's verified JWT claims, or null. */
+const sessionClaims = cache(async () => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  return claims?.sub && claims.session_id ? claims : null;
+});
 
 /* Who is signed in on this request, or null. Checks the session's JWT, then
    that the account and this device haven't been revoked: a revoked device
    is refused at once, without waiting for its token to expire. Cached for
    the length of one request. */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
-  if (!claims?.sub || !claims.session_id) return null;
+  const claims = await sessionClaims();
+  if (!claims) return null;
 
+  const supabase = await createClient();
   const [{ data: user }, { data: device }] = await Promise.all([
     supabase.from("users").select("id, email, name, role, status").eq("id", claims.sub).maybeSingle(),
     supabase.from("devices").select("revoked_at").eq("auth_session_id", claims.session_id).maybeSingle(),
@@ -48,21 +55,28 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 
 /* A student page: the signed-in student and their cohort, or off to sign in. */
 export const requireStudent = cache(async (): Promise<StudentViewer> => {
-  const viewer = await getViewer();
+  const claims = await sessionClaims();
+  if (!claims) redirect("/sign-in");
+
+  // Read together to save a round trip; the cohort is used only once the
+  // account and device have passed.
+  const supabase = await createClient();
+  const [viewer, { data }] = await Promise.all([
+    getViewer(),
+    supabase
+      .from("cohort_members")
+      .select("cohort:cohorts(id, course_id, name, starts_on, ends_on, time_zone, recordings_released_at)")
+      .eq("user_id", claims.sub)
+      .is("revoked_at", null)
+      .order("enrolled_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
   if (!viewer) redirect("/sign-in");
   if (viewer.role !== "student") redirect("/staff");
 
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("cohort_members")
-    .select("cohort:cohorts(id, name, starts_on, ends_on, time_zone, recordings_released_at)")
-    .eq("user_id", viewer.id)
-    .is("revoked_at", null)
-    .order("enrolled_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
   const cohort = data?.cohort as unknown as
-    | { id: string; name: string; starts_on: string; ends_on: string; time_zone: string; recordings_released_at: string | null }
+    | { id: string; course_id: string; name: string; starts_on: string; ends_on: string; time_zone: string; recordings_released_at: string | null }
     | null
     | undefined;
   if (!cohort) redirect("/sign-in?reason=no-cohort");
@@ -72,6 +86,7 @@ export const requireStudent = cache(async (): Promise<StudentViewer> => {
     role: "student",
     cohort: {
       id: cohort.id,
+      courseId: cohort.course_id,
       name: cohort.name,
       startsOn: cohort.starts_on,
       endsOn: cohort.ends_on,

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
-import { cohortSessions } from "@/lib/data/classes";
 import { pickCohort } from "@/lib/data/staff";
 import { cohortRoster } from "@/lib/data/students";
 import { STUDENT_MAX_DEVICES } from "@/lib/sign-in";
@@ -18,8 +17,7 @@ export default async function StaffStudentsPage(props: PageProps<"/staff/student
   if (!cohort) {
     return <p className="text-muted">No cohorts yet. Run the seed or add a cohort in Supabase (see supabase/README.md).</p>;
   }
-  const sessions = await cohortSessions(cohort.id);
-  const { students, classesHeld, welcome } = await cohortRoster(cohort, sessions);
+  const { students, classesHeld, welcome } = await cohortRoster(cohort);
 
   return (
     <StudentsAdmin

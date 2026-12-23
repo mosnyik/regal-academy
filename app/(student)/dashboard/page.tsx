@@ -14,6 +14,7 @@ import {
   timeRange,
   until,
 } from "@/lib/data/classes";
+import { moduleRows } from "@/lib/data/course";
 import { courseModules, labExercises, type ModuleStatus } from "@/lib/data/student";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -22,8 +23,12 @@ export default async function DashboardPage() {
   const me = await requireStudent();
   const tz = me.cohort.timeZone;
   const now = new Date();
-  const [sessions, exercises] = await Promise.all([cohortSessions(me.cohort.id), labExercises(me.id, me.cohort.id)]);
-  const modules = await courseModules(me.cohort.id, sessions, now);
+  const [sessions, exercises, course] = await Promise.all([
+    cohortSessions(me.cohort.id),
+    labExercises(me.id, me.cohort.courseId),
+    moduleRows(me.cohort.courseId),
+  ]);
+  const modules = courseModules(course, sessions, now);
 
   const next = nextSession(sessions, now);
   const canJoin = Boolean(joinableSession(sessions, now));

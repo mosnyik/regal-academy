@@ -37,7 +37,7 @@ export async function changePassword(_prev: PasswordState, form: FormData): Prom
     if (!member?.application_id) return { error: "We couldn't find your enrollment. Contact the academy." };
     const { error } = await adminClient()
       .from("enrollments")
-      .update({ password_hash: hashPassword(password), must_change_password: false })
+      .update({ password_hash: await hashPassword(password), must_change_password: false })
       .eq("id", member.application_id);
     if (error) return { error: "Your password wasn't changed. Try again." };
   } else {

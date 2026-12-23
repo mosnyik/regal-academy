@@ -93,7 +93,7 @@ export type StudentResult =
 
 export async function signInStudent(email: string, password: string): Promise<StudentResult> {
   const application = await paidApplication(email);
-  if (!application || !verifyPassword(password, application.password_hash)) {
+  if (!application || !(await verifyPassword(password, application.password_hash))) {
     return { ok: false, reason: "password" };
   }
 

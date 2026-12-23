@@ -22,28 +22,26 @@ export default async function StaffClassesPage() {
   const tz = cohort.timeZone;
   const now = new Date();
   const supabase = await createClient();
-  const sessions = await cohortSessions(cohort.id);
-  const ids = sessions.map((s) => s.id);
 
-  const [{ count: enrolled }, { data: attendance }, { data: feedback }, { data: recordings }, instructors] = await Promise.all([
+  const [sessions, { count: enrolled }, { data: tallies }, instructors] = await Promise.all([
+    cohortSessions(cohort.id),
     supabase.from("cohort_members").select("user_id", { count: "exact", head: true }).eq("cohort_id", cohort.id).is("revoked_at", null),
-    supabase.from("attendance").select("session_id").in("session_id", ids),
-    supabase.from("class_feedback").select("session_id, rating").in("session_id", ids),
-    supabase.from("recordings").select("session_id, status").in("session_id", ids),
+    // Per class, counted by the database: listing the rows would stop at Supabase's 1,000-row limit.
+    supabase.from("sessions").select("id, attendance(count), class_feedback(rating), recordings(count)").eq("cohort_id", cohort.id),
     teachers(),
   ]);
 
-  const countBy = <T extends { session_id: string }>(rows: T[] | null, id: string) =>
-    (rows ?? []).filter((r) => r.session_id === id);
+  type Tally = { id: string; attendance: { count: number }[]; class_feedback: { rating: number }[]; recordings: { count: number }[] };
+  const tally = new Map(((tallies ?? []) as unknown as Tally[]).map((t) => [t.id, t]));
 
   const rows: ClassRow[] = sessions.map((s) => {
     const when = `${s.status === "live" || (sameDay(s.startsAt, now, tz) && !isOver(s, now)) ? "Today" : shortDate(s.startsAt, tz)} · ${clock(s.startsAt, tz)}`;
     const base = { id: s.id, week: s.week, title: s.title, when, instructor: s.instructor ?? "Not assigned" };
-    const attended = countBy(attendance, s.id).length;
-    const recorded = countBy(recordings, s.id).length > 0;
+    const attended = tally.get(s.id)?.attendance[0]?.count ?? 0;
+    const recorded = (tally.get(s.id)?.recordings[0]?.count ?? 0) > 0;
     if (s.status === "live") return { ...base, status: "live", attending: attended, recording: recorded };
     if (isOver(s, now)) {
-      const ratings = countBy(feedback, s.id).map((f) => (f as { rating: number }).rating);
+      const ratings = (tally.get(s.id)?.class_feedback ?? []).map((f) => f.rating);
       const minutes =
         s.startedAt && s.endedAt ? Math.round((s.endedAt.getTime() - s.startedAt.getTime()) / 60_000) : null;
       return {
