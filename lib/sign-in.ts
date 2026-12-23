@@ -136,18 +136,22 @@ export async function signInStudent(email: string, password: string): Promise<St
 
 /* Checks the staff password without keeping a session, then has Supabase
    email the 6-digit code. */
-export async function startStaffSignIn(email: string, password: string) {
+export async function startStaffSignIn(email: string, password: string): Promise<"sent" | "wrong-password" | "not-sent"> {
   const { url, publishableKey } = supabaseEnv();
   const plain = createPlainClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await plain.auth.signInWithPassword({ email, password });
-  if (error || !data.session) return false;
+  if (error || !data.session) return "wrong-password";
   await adminClient().auth.admin.signOut(data.session.access_token);
 
   const supabase = await createClient();
   const { error: otpError } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-  if (otpError) throw otpError;
+  if (otpError) {
+    // Usually the email (SMTP) settings in Supabase, or its sending limit.
+    console.error("Staff sign-in code not sent:", otpError.message);
+    return "not-sent";
+  }
   await setChallenge(email);
-  return true;
+  return "sent";
 }
 
 export async function finishStaffSignIn(email: string, code: string) {

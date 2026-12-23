@@ -66,7 +66,11 @@ export async function signIn(prev: SignInState, form: FormData): Promise<SignInS
   if (prev.step === "password") {
     const password = String(form.get("password") ?? "");
     if (staff) {
-      if (!password || !(await startStaffSignIn(email, password))) {
+      const started = password ? await startStaffSignIn(email, password) : "wrong-password";
+      if (started === "not-sent") {
+        return { step: "password", email, staff, error: "We couldn't email your sign-in code. Try again in a few minutes." };
+      }
+      if (started !== "sent") {
         await recordFailure(email, "password");
         return { step: "password", email, staff, error: "That password isn't right. Try again." };
       }
