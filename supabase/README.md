@@ -20,12 +20,13 @@ or with the CLI, run these in order:
 supabase/migrations/20261208000000_schema.sql
 supabase/migrations/20261217000000_welcome_email_controls.sql
 supabase/migrations/20261223000000_reactions_broadcast.sql
+supabase/migrations/20261223010000_chat_broadcast.sql
 ```
 
-They turn on Row Level Security for every academy table, and add `chat_messages`,
-`attendance` and `sessions` to Realtime. Live reactions use a private Broadcast
-channel per class. Leave "Allow public access" on in Realtime Settings: the chat
-channels need it (their data is still guarded by Row Level Security).
+They turn on Row Level Security for every academy table, and set up
+Realtime. Live chat and reactions use private Broadcast channels, one of each
+per class. Leave "Allow public access" on in Realtime Settings: raised hands and
+the class going live still need it (Row Level Security guards their data).
 
 ## 3. Supabase Auth settings
 
@@ -72,7 +73,10 @@ How a class runs:
    (Settings → Stream → Custom).
 2. They start streaming in OBS. Mux tells the app (webhook), the class
    turns live, and students see the video, a few seconds behind.
-3. "End class" stops the stream. Mux finishes the recording. Recordings
+3. The chat works like Google Meet's: students see it from when they join, it
+   closes when class ends, and it's kept only with the recording. If there's
+   no recording, it's deleted. Community posts are separate and are kept.
+4. "End class" stops the stream. Mux finishes the recording. Recordings
    stay private until an admin clicks "Release recordings" on the Classes
    page after the cohort ends.
 

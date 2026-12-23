@@ -55,14 +55,27 @@ async function Classroom() {
     .from("attendance")
     .upsert({ session_id: session.id, user_id: me.id }, { onConflict: "session_id,user_id", ignoreDuplicates: true });
 
-  const [chat, { data: mine }, playback] = await Promise.all([
-    classChat({
+  // The chat from when they first joined, so a refresh doesn't lose it.
+  const attendanceAndChat = async () => {
+    const { data: mine } = await supabase
+      .from("attendance")
+      .select("hand_raised_at, joined_at")
+      .eq("session_id", session.id)
+      .eq("user_id", me.id)
+      .maybeSingle();
+    const since = (mine?.joined_at as string | undefined) ?? now.toISOString();
+    const chat = await classChat({
       sessionId: session.id,
       viewerId: me.id,
       instructorIds: session.instructorId ? [session.instructorId] : [],
       timeZone: tz,
-    }),
-    supabase.from("attendance").select("hand_raised_at").eq("session_id", session.id).eq("user_id", me.id).maybeSingle(),
+      since,
+    });
+    return { mine, since, chat };
+  };
+
+  const [{ mine, since, chat }, playback] = await Promise.all([
+    attendanceAndChat(),
     session.status === "live" && session.playbackId && muxConfigured()
       ? playbackTokens(session.playbackId).then((tokens) => ({ playbackId: session.playbackId!, tokens }))
       : Promise.resolve(null),
@@ -83,6 +96,7 @@ async function Classroom() {
         startsAtLabel: `at ${clock(session.startsAt, tz)}`,
       }}
       initialChat={chat}
+      chatSince={since}
       initialPlayback={playback}
       initialHandRaised={Boolean(mine?.hand_raised_at)}
       viewer={{ id: me.id, name: me.name }}

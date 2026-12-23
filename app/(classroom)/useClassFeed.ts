@@ -4,17 +4,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { shortName } from "@/lib/names";
 import { browserClient } from "@/lib/supabase/browser";
+import { CHAT_LIMIT, mergeChat } from "./mergeChat";
 import type { ChatMessage, ReactionKind } from "./types";
 
+/* A saved message, with its author. The database broadcasts the same shape. */
 type Row = {
   id: string;
   user_id: string;
   body: string;
   is_question: boolean;
   answered_at: string | null;
-  deleted_at: string | null;
   created_at: string;
+  author: { name: string | null; staff?: boolean; role?: string } | null;
 };
+
+const COLUMNS = "id, user_id, body, is_question, answered_at, created_at, author:people!user_id(name, role)";
+
+const isStaff = (author: Row["author"]) => Boolean(author?.staff || (author?.role && author.role !== "student"));
 
 const KINDS: readonly string[] = ["thumbsUp", "check", "heart", "clock"] satisfies ReactionKind[];
 
@@ -25,10 +31,11 @@ const KINDS: readonly string[] = ["thumbsUp", "check", "heart", "clock"] satisfi
 const MAX_REACTIONS_PER_SECOND = 5;
 
 /* A class's chat, questions, reactions and raised hands, live: the page
-   renders what's saved, then Supabase Realtime streams changes from
-   everyone in the room. Reactions use a private Broadcast channel instead
-   (supabase/migrations/20261223000000_reactions_broadcast.sql): they are
-   for show, and the saved rows are the true count. Writes go straight to the database as the signed-in
+   renders what's saved, then private Supabase Broadcast channels bring what
+   everyone in the room does (see the *_broadcast.sql migrations). The
+   database sends the chat, so authors can't be forged; browsers send
+   reactions, which are for show: the saved rows are the true count. Writes
+   go straight to the database as the signed-in
    user; Row Level Security decides what they may do. */
 export function useClassFeed(opts: {
   sessionId: string;
@@ -36,17 +43,22 @@ export function useClassFeed(opts: {
   instructorIds: string[];
   timeZone: string;
   initialChat: ChatMessage[];
+  /* Students see the chat from when they joined. */
+  chatSince?: string;
   /* Someone else reacted. Not called for every one in a burst. */
   onReaction?: (kind: ReactionKind, mine: boolean) => void;
   onHands?: () => void;
 }) {
-  const { sessionId, viewerId, timeZone } = opts;
+  const { sessionId, viewerId, timeZone, chatSince } = opts;
   const [messages, setMessages] = useState(opts.initialChat);
   const [error, setError] = useState("");
-  const names = useRef(new Map(opts.initialChat.map((m) => [m.userId, m.author])));
   const instructors = useRef(new Set(opts.instructorIds));
   const onReaction = useRef(opts.onReaction);
   const onHands = useRef(opts.onHands);
+  const watchHands = Boolean(opts.onHands);
+  /* Messages that arrived while the saved ones are being read, and deleted ones. */
+  const fresh = useRef(new Set<string>());
+  const deleted = useRef(new Set<string>());
   /* The reactions channel once joined, and when recent reactions were seen. */
   const reactions = useRef<RealtimeChannel | null>(null);
   const recent = useRef<number[]>([]);
@@ -57,67 +69,89 @@ export function useClassFeed(opts: {
   });
 
   const toMessage = useCallback(
-    (r: Row, author: string): ChatMessage => ({
+    (r: Row): ChatMessage => ({
       id: r.id,
       userId: r.user_id,
-      author,
+      author: r.author?.name ? shortName(r.author.name) : "A classmate",
       time: new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(new Date(r.created_at)),
       body: r.body,
-      role: r.user_id === viewerId ? "you" : instructors.current.has(r.user_id) ? "instructor" : undefined,
+      role: r.user_id === viewerId ? "you" : isStaff(r.author) || instructors.current.has(r.user_id) ? "instructor" : undefined,
       question: r.is_question,
       answered: Boolean(r.answered_at),
     }),
     [timeZone, viewerId],
   );
 
+  const add = useCallback((message: ChatMessage) => {
+    fresh.current.add(message.id);
+    setMessages((list) => (list.some((m) => m.id === message.id) ? list : [...list, message]));
+  }, []);
+
   useEffect(() => {
     const supabase = browserClient();
+    let left = false;
+    let channel: RealtimeChannel | null = null;
 
-    async function nameOf(userId: string) {
-      const known = names.current.get(userId);
-      if (known) return known;
-      const { data } = await supabase.from("people").select("name, role").eq("id", userId).maybeSingle();
-      const name = data?.name ? shortName(data.name) : "A classmate";
-      names.current.set(userId, name);
-      if (data && data.role !== "student") instructors.current.add(userId);
-      return name;
+    // On joining, and again after a lost connection: broadcasts sent in
+    // between never arrive, so read what was saved.
+    async function catchUp() {
+      fresh.current = new Set();
+      let query = supabase
+        .from("chat_messages")
+        .select(COLUMNS)
+        .eq("session_id", sessionId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(CHAT_LIMIT);
+      if (chatSince) query = query.gte("created_at", chatSince);
+      const { data } = await query;
+      if (left || !data) return;
+      const saved = (data as unknown as Row[]).reverse().map(toMessage);
+      const arrived = new Set(fresh.current);
+      setMessages((list) => mergeChat(list, saved, arrived, deleted.current));
     }
 
+    void supabase.realtime.setAuth().then(() => {
+      if (left) return;
+      channel = supabase
+        .channel(`chat:${sessionId}`, { config: { private: true } })
+        .on("broadcast", { event: "message" }, ({ payload }) => add(toMessage(payload as Row)))
+        .on("broadcast", { event: "change" }, ({ payload }) => {
+          const change = payload as { id: string; answered: boolean; deleted: boolean };
+          if (change.deleted) deleted.current.add(change.id);
+          setMessages((list) =>
+            change.deleted
+              ? list.filter((m) => m.id !== change.id)
+              : list.map((m) => (m.id === change.id ? { ...m, answered: change.answered } : m)),
+          );
+        })
+        .subscribe((status) => {
+          if (!left && status === "SUBSCRIBED") void catchUp();
+        });
+    });
+
+    return () => {
+      left = true;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [sessionId, chatSince, toMessage, add]);
+
+  // Joining and raised hands: only the instructor's room watches these.
+  useEffect(() => {
+    if (!watchHands) return;
+    const supabase = browserClient();
     const channel = supabase
       .channel(`class-${sessionId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "chat_messages", filter: `session_id=eq.${sessionId}` },
-        async ({ new: row }) => {
-          const r = row as Row;
-          if (r.deleted_at) return;
-          const message = toMessage(r, await nameOf(r.user_id));
-          setMessages((list) => (list.some((m) => m.id === r.id) ? list : [...list, message]));
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "chat_messages", filter: `session_id=eq.${sessionId}` },
-        ({ new: row }) => {
-          const r = row as Row;
-          setMessages((list) =>
-            r.deleted_at
-              ? list.filter((m) => m.id !== r.id)
-              : list.map((m) => (m.id === r.id ? { ...m, answered: Boolean(r.answered_at) } : m)),
-          );
-        },
-      )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "attendance", filter: `session_id=eq.${sessionId}` },
         () => onHands.current?.(),
       )
       .subscribe();
-
     return () => {
-      supabase.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
-  }, [sessionId, viewerId, toMessage]);
+  }, [sessionId, watchHands]);
 
   useEffect(() => {
     const supabase = browserClient();
@@ -153,18 +187,21 @@ export function useClassFeed(opts: {
       const { data, error: insertError } = await supabase
         .from("chat_messages")
         .insert({ session_id: sessionId, user_id: viewerId, body, is_question: question })
-        .select("id, user_id, body, is_question, answered_at, deleted_at, created_at")
+        .select(COLUMNS)
         .single();
       if (insertError || !data) {
-        setError("Your message wasn't sent. Try again.");
+        setError(
+          insertError?.message.includes("chat_too_fast")
+            ? "You're sending messages too quickly. Wait a few seconds, then try again."
+            : "Your message wasn't sent. Try again.",
+        );
         return false;
       }
       setError("");
-      const message = toMessage(data as Row, names.current.get(viewerId) ?? "You");
-      setMessages((list) => (list.some((m) => m.id === message.id) ? list : [...list, message]));
+      add(toMessage(data as unknown as Row));
       return true;
     },
-    [sessionId, viewerId, toMessage],
+    [sessionId, viewerId, toMessage, add],
   );
 
   const react = useCallback(

@@ -15,6 +15,7 @@ import { browserClient } from "@/lib/supabase/browser";
 type Props = {
   session: LiveSession & { status: "scheduled" | "live"; startsAtLabel: string; instructorId: string | null };
   initialChat: ChatMessage[];
+  chatSince: string;
   initialPlayback: Playback;
   initialHandRaised: boolean;
   viewer: { id: string; name: string };
@@ -33,7 +34,7 @@ type FloatingReaction = { id: number; kind: ReactionKind; mine: boolean };
    broadcast from Mux, reactions, a raised hand, and the class chat. The
    page renders what's saved; Supabase Realtime brings the rest, including
    the moment the class goes live or ends. */
-export function LiveClassroom({ session, initialChat, initialPlayback, initialHandRaised, viewer }: Props) {
+export function LiveClassroom({ session, initialChat, chatSince, initialPlayback, initialHandRaised, viewer }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState(session.status);
   const [playback, setPlayback] = useState(initialPlayback);
@@ -55,6 +56,7 @@ export function LiveClassroom({ session, initialChat, initialPlayback, initialHa
     instructorIds: session.instructorId ? [session.instructorId] : [],
     timeZone: session.timeZone,
     initialChat,
+    chatSince,
     onReaction: showReaction,
   });
 
@@ -310,6 +312,9 @@ function ChatPanel({
       </div>
 
       <div ref={logRef} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 md:space-y-7 md:px-7 md:py-8">
+        <p className="text-sm text-muted">
+          You see messages from when you joined. The chat closes when class ends, and is kept only with the recording.
+        </p>
         {shown.length === 0 && <p className="text-muted">{tab === "chat" ? "No messages yet." : "No questions yet."}</p>}
         {shown.map((m) => (
           <Message key={m.id} message={m} inQuestionsTab={tab === "questions"} />

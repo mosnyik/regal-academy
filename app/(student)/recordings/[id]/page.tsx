@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Recording" };
 
 /* One class's recording, once the cohort's recordings are released. It
    plays from Mux with signed tokens and DRM, under the watermark. The
-   questions asked in class sit beside it (the architecture doc). */
+   chat from class sits beside it (the architecture doc). */
 export default async function RecordingPage(props: PageProps<"/recordings/[id]">) {
   const { id } = await props.params;
   const me = await requireStudent();
@@ -60,9 +60,8 @@ export default async function RecordingPage(props: PageProps<"/recordings/[id]">
         playback: { playbackId: p.playback_id as string, tokens: await playbackTokens(p.playback_id as string, "4h") },
       })),
     ),
-    classChat({ sessionId: session.id, viewerId: me.id, instructorIds: session.instructorId ? [session.instructorId] : [], timeZone: tz }),
+    classChat({ sessionId: session.id, viewerId: me.id, instructorIds: session.instructorId ? [session.instructorId] : [], timeZone: tz, all: true }),
   ]);
-  const questions = chat.filter((m) => m.question);
 
   return (
     <>
@@ -85,20 +84,21 @@ export default async function RecordingPage(props: PageProps<"/recordings/[id]">
           <p className="text-sm text-muted">For you only. Please don&apos;t share or record this video.</p>
         </div>
 
-        <section aria-labelledby="questions-title">
-          <h2 id="questions-title" className="text-2xl">
-            Questions from class
+        <section aria-labelledby="chat-title">
+          <h2 id="chat-title" className="text-2xl">
+            Class chat
           </h2>
-          {questions.length === 0 ? (
-            <p className="mt-4 text-muted">No questions were asked in this class.</p>
+          {chat.length === 0 ? (
+            <p className="mt-4 text-muted">No messages were sent in this class.</p>
           ) : (
-            <ul className="mt-5 space-y-5">
-              {questions.map((q) => (
-                <li key={q.id} className="border-b border-line pb-5">
-                  <p className="leading-relaxed">{q.body}</p>
+            <ul className="mt-5 max-h-[70vh] space-y-5 overflow-y-auto pr-2">
+              {chat.map((m) => (
+                <li key={m.id} className="border-b border-line pb-5">
+                  <p className="leading-relaxed break-words">{m.body}</p>
                   <p className="mt-1.5 text-sm text-muted">
-                    {q.author} · {q.time}
-                    {q.answered && <span className="text-teal-deep"> · Answered</span>}
+                    {m.author}
+                    {m.role === "instructor" && " · Instructor"} · {m.time}
+                    {m.question && <span className="text-teal-deep"> · {m.answered ? "Question, answered" : "Question"}</span>}
                   </p>
                 </li>
               ))}
