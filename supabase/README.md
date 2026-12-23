@@ -14,14 +14,18 @@ project, and the same Resend key, as the marketing site.
 
 Apply the marketing site's `supabase/schema.sql` first. The academy's
 migration refers to its `enrollments` table. Then, in the Supabase SQL editor
-or with the CLI, run:
+or with the CLI, run these in order:
 
 ```
 supabase/migrations/20261208000000_schema.sql
+supabase/migrations/20261217000000_welcome_email_controls.sql
+supabase/migrations/20261223000000_reactions_broadcast.sql
 ```
 
-It turns on Row Level Security for every academy table, and adds `chat_messages`,
-`reactions`, `attendance` and `sessions` to Realtime.
+They turn on Row Level Security for every academy table, and add `chat_messages`,
+`attendance` and `sessions` to Realtime. Live reactions use a private Broadcast
+channel per class. Leave "Allow public access" on in Realtime Settings: the chat
+channels need it (their data is still guarded by Row Level Security).
 
 ## 3. Supabase Auth settings
 

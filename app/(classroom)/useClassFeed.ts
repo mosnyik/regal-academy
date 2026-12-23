@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { shortName } from "@/lib/names";
 import { browserClient } from "@/lib/supabase/browser";
 import type { ChatMessage, ReactionKind } from "./types";
@@ -15,9 +16,19 @@ type Row = {
   created_at: string;
 };
 
+const KINDS: readonly string[] = ["thumbsUp", "check", "heart", "clock"] satisfies ReactionKind[];
+
+/* The slide shows five reactions at once. Every reaction sent reaches the
+   whole room, and Supabase limits messages per second (then disconnects
+   people, chat included), so once this many were seen in the last second a
+   browser saves its reaction without sending it. */
+const MAX_REACTIONS_PER_SECOND = 5;
+
 /* A class's chat, questions, reactions and raised hands, live: the page
    renders what's saved, then Supabase Realtime streams changes from
-   everyone in the room. Writes go straight to the database as the signed-in
+   everyone in the room. Reactions use a private Broadcast channel instead
+   (supabase/migrations/20261223000000_reactions_broadcast.sql): they are
+   for show, and the saved rows are the true count. Writes go straight to the database as the signed-in
    user; Row Level Security decides what they may do. */
 export function useClassFeed(opts: {
   sessionId: string;
@@ -25,6 +36,7 @@ export function useClassFeed(opts: {
   instructorIds: string[];
   timeZone: string;
   initialChat: ChatMessage[];
+  /* Someone else reacted. Not called for every one in a burst. */
   onReaction?: (kind: ReactionKind, mine: boolean) => void;
   onHands?: () => void;
 }) {
@@ -35,6 +47,9 @@ export function useClassFeed(opts: {
   const instructors = useRef(new Set(opts.instructorIds));
   const onReaction = useRef(opts.onReaction);
   const onHands = useRef(opts.onHands);
+  /* The reactions channel once joined, and when recent reactions were seen. */
+  const reactions = useRef<RealtimeChannel | null>(null);
+  const recent = useRef<number[]>([]);
   // Keep the latest callbacks without resubscribing to Realtime.
   useEffect(() => {
     onReaction.current = opts.onReaction;
@@ -94,14 +109,6 @@ export function useClassFeed(opts: {
       )
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "reactions", filter: `session_id=eq.${sessionId}` },
-        ({ new: row }) => {
-          const r = row as { user_id: string; kind: ReactionKind };
-          if (r.user_id !== viewerId) onReaction.current?.(r.kind, false);
-        },
-      )
-      .on(
-        "postgres_changes",
         { event: "*", schema: "public", table: "attendance", filter: `session_id=eq.${sessionId}` },
         () => onHands.current?.(),
       )
@@ -111,6 +118,34 @@ export function useClassFeed(opts: {
       supabase.removeChannel(channel);
     };
   }, [sessionId, viewerId, toMessage]);
+
+  useEffect(() => {
+    const supabase = browserClient();
+    let left = false;
+    let channel: RealtimeChannel | null = null;
+    // A private channel is checked as it's joined, so the sign-in goes first.
+    void supabase.realtime.setAuth().then(() => {
+      if (left) return;
+      const joining = supabase
+        .channel(`reactions:${sessionId}`, { config: { private: true } })
+        .on("broadcast", { event: "reaction" }, ({ payload }) => {
+          // Sent by another browser, so check it before showing it.
+          const kind = (payload as { kind?: unknown } | undefined)?.kind;
+          if (typeof kind !== "string" || !KINDS.includes(kind)) return;
+          recent.current.push(Date.now());
+          onReaction.current?.(kind as ReactionKind, false);
+        });
+      channel = joining;
+      joining.subscribe((status) => {
+        if (!left) reactions.current = status === "SUBSCRIBED" ? joining : null;
+      });
+    });
+    return () => {
+      left = true;
+      reactions.current = null;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [sessionId]);
 
   const send = useCallback(
     async (body: string, question: boolean) => {
@@ -134,6 +169,12 @@ export function useClassFeed(opts: {
 
   const react = useCallback(
     async (kind: ReactionKind) => {
+      const now = Date.now();
+      recent.current = recent.current.filter((t) => now - t < 1000);
+      if (reactions.current && recent.current.length < MAX_REACTIONS_PER_SECOND) {
+        recent.current.push(now);
+        void reactions.current.send({ type: "broadcast", event: "reaction", payload: { kind } });
+      }
       await browserClient().from("reactions").insert({ session_id: sessionId, user_id: viewerId, kind });
     },
     [sessionId, viewerId],

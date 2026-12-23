@@ -62,10 +62,36 @@ export function TeachingRoom({ session, instructor, initialChat, initialPeople, 
     setPeople(rows.map((r) => ({ id: r.user_id, name: names.get(r.user_id) ?? "Student", handRaised: Boolean(r.hand_raised_at) })));
   }, [session.id, people]);
 
-  const onReaction = useCallback((kind: ReactionKind) => {
-    if (kind === "check") setPulse((p) => ({ ...p, gotIt: p.gotIt + 1 }));
-    if (kind === "clock") setPulse((p) => ({ ...p, slowDown: p.slowDown + 1 }));
-  }, []);
+  /* A reaction arriving means the totals changed: count the saved ones, at
+     most every 1.5 seconds, and once more after the last of a burst. */
+  const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pulseStale = useRef(false);
+  const onReaction = useCallback(() => {
+    pulseStale.current = true;
+    if (pulseTimer.current) return;
+    const count = async (kind: ReactionKind) => {
+      const { count } = await browserClient()
+        .from("reactions")
+        .select("id", { count: "exact", head: true })
+        .eq("session_id", session.id)
+        .eq("kind", kind);
+      return count;
+    };
+    const tick = async () => {
+      pulseStale.current = false;
+      const [gotIt, slowDown] = await Promise.all([count("check"), count("clock")]);
+      setPulse((p) => ({ gotIt: gotIt ?? p.gotIt, slowDown: slowDown ?? p.slowDown }));
+      pulseTimer.current = pulseStale.current ? setTimeout(tick, 1500) : null;
+    };
+    pulseTimer.current = setTimeout(tick, 1500);
+  }, [session.id]);
+  useEffect(
+    () => () => {
+      if (pulseTimer.current) clearTimeout(pulseTimer.current);
+      pulseTimer.current = null;
+    },
+    [],
+  );
 
   const feed = useClassFeed({
     sessionId: session.id,
