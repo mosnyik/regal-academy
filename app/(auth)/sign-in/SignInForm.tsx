@@ -114,7 +114,14 @@ export function SignInForm() {
           </p>
         )}
 
-        <Button type="submit" size="lg" arrow disabled={pending} className="mt-8 w-full">
+        <Button
+          type="submit"
+          size="lg"
+          arrow
+          loading={pending}
+          loadingText={state.step === "code" ? "Signing in" : state.step === "password" && state.staff ? "Sending code" : "Checking"}
+          className="mt-8 w-full"
+        >
           {state.step === "code" ? "Sign in" : "Continue"}
         </Button>
       </form>

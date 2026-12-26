@@ -48,14 +48,37 @@ export function buttonClass(variant: ButtonVariant = "primary", size: ButtonSize
   return cx(buttonBase, buttonVariants[variant], buttonSizes[size], className);
 }
 
-type ButtonProps = ComponentProps<"button"> & { variant?: ButtonVariant; size?: ButtonSize; arrow?: boolean };
+type ButtonProps = ComponentProps<"button"> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  arrow?: boolean;
+  /* Shows a spinner in place of the arrow and blocks clicks while true. */
+  loading?: boolean;
+  /* Optional label while loading, e.g. "Signing in". Defaults to children. */
+  loadingText?: ReactNode;
+};
 
-export function Button({ variant, size, arrow, className, children, ...rest }: ButtonProps) {
+export function Button({ variant, size, arrow, loading, loadingText, className, children, disabled, ...rest }: ButtonProps) {
   return (
-    <button className={buttonClass(variant, size, className)} {...rest}>
-      {children}
-      {arrow && Icons.arrowRight}
+    <button
+      className={buttonClass(variant, size, className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {loading && loadingText ? loadingText : children}
+      {loading ? <Spinner /> : arrow && Icons.arrowRight}
     </button>
+  );
+}
+
+/* A small spinning ring that inherits the text colour. */
+export function Spinner({ className }: { className?: string }) {
+  return (
+    <svg className={cx("size-5 animate-spin", className)} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
   );
 }
 
